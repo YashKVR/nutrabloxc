@@ -1,0 +1,180 @@
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import { ClientForm } from '@/components/client-form';
+import { ProgressChart } from '@/components/progress-chart';
+import { ProgressForm } from '@/components/progress-form';
+import { ReportForm } from '@/components/report-form';
+import { Badge } from '@/components/ui/badge';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { latestWeight, sortProgress, weightChangeSummary } from '@/lib/clients';
+import { displayHeight, displayText, formatDate, formatWhen } from '@/lib/format';
+import { getClient } from '@/lib/repository';
+
+export const dynamic = 'force-dynamic';
+
+/**
+ * @param {{ label: string, value: import('react').ReactNode }} props
+ */
+function Fact({ label, value }) {
+  return (
+    <div className="grid gap-1">
+      <dt className="text-xs tracking-wide text-muted uppercase">{label}</dt>
+      <dd className="text-sm text-ink">{value}</dd>
+    </div>
+  );
+}
+
+/** @param {{ params: Promise<{ id: string }> }} props */
+export default async function ClientPage({ params }) {
+  const { id } = await params;
+  const client = getClient(id);
+  if (!client) notFound();
+
+  const latest = latestWeight(client);
+  const change = weightChangeSummary(client.progress);
+  const progressRows = sortProgress(client.progress).reverse();
+  const history = [...client.history].reverse();
+
+  return (
+    <div className="grid gap-6">
+      <div className="grid gap-3">
+        <Link href="/" className="text-sm text-primary">
+          All clients
+        </Link>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h1 className="font-serif text-4xl text-ink">{client.fullName}</h1>
+            <p className="mt-2 text-ink">{client.goal || 'No goal recorded yet.'}</p>
+          </div>
+          <div className="text-right">
+            <p className="font-serif text-3xl text-primary">
+              {latest ? `${latest.weightKg} kg` : 'No weight yet'}
+            </p>
+            {change ? <p className="text-sm text-muted">{change}</p> : null}
+          </div>
+        </div>
+        {client.allergies ? (
+          <Badge variant="alert" className="w-fit">
+            Allergies: {client.allergies}
+          </Badge>
+        ) : null}
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Information</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <dl className="grid gap-4 sm:grid-cols-2">
+            <Fact
+              label="Email"
+              value={
+                client.email ? (
+                  <a className="text-primary" href={`mailto:${client.email}`}>
+                    {client.email}
+                  </a>
+                ) : (
+                  '—'
+                )
+              }
+            />
+            <Fact
+              label="Phone"
+              value={
+                client.phone ? (
+                  <a className="text-primary" href={`tel:${client.phone}`}>
+                    {client.phone}
+                  </a>
+                ) : (
+                  '—'
+                )
+              }
+            />
+            <Fact
+              label="Date of birth"
+              value={client.dateOfBirth ? formatDate(client.dateOfBirth) : '—'}
+            />
+            <Fact label="Height" value={displayHeight(client.heightCm)} />
+            <Fact label="Dietary preferences" value={displayText(client.dietaryPreferences)} />
+            <Fact label="Allergies" value={displayText(client.allergies)} />
+            <Fact label="Notes" value={displayText(client.notes)} />
+          </dl>
+          <h3 className="text-base font-medium">Update information</h3>
+          <ClientForm mode="edit" action={`/api/clients/${client.id}`} client={client} />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Progress</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <ProgressChart progress={client.progress} />
+          {progressRows.length === 0 ? (
+            <p className="text-sm text-muted">No progress recorded yet.</p>
+          ) : (
+            <table className="w-full text-left text-sm">
+              <thead className="text-muted">
+                <tr>
+                  <th className="py-2 font-medium">Date</th>
+                  <th className="py-2 font-medium">Weight</th>
+                  <th className="py-2 font-medium">Notes</th>
+                </tr>
+              </thead>
+              <tbody>
+                {progressRows.map((entry) => (
+                  <tr key={entry.id} className="border-t border-line">
+                    <td className="py-2">{formatDate(entry.date)}</td>
+                    <td className="py-2">{entry.weightKg} kg</td>
+                    <td className="py-2">{entry.notes || '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+          <ProgressForm clientId={client.id} />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Reports</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {client.reports.length === 0 ? (
+            <p className="text-sm text-muted">No reports yet.</p>
+          ) : (
+            <ul className="grid gap-4">
+              {client.reports.map((report) => (
+                <li key={report.id} className="grid gap-1 border-b border-line pb-4 last:border-0">
+                  <span className="flex flex-wrap items-baseline justify-between gap-2">
+                    <span className="font-medium">{report.title}</span>
+                    <span className="text-xs text-muted">{formatDate(report.date)}</span>
+                  </span>
+                  <p className="text-sm whitespace-pre-wrap text-ink">{report.summary}</p>
+                </li>
+              ))}
+            </ul>
+          )}
+          <ReportForm clientId={client.id} />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>History</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <ol className="grid gap-4 border-l border-line pl-4">
+            {history.map((entry) => (
+              <li key={entry.id}>
+                <p className="text-sm text-ink">{entry.message}</p>
+                <p className="text-xs text-muted">{formatWhen(entry.at)}</p>
+              </li>
+            ))}
+          </ol>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

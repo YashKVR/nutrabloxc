@@ -1,0 +1,21 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-paper: #f3f0e8;
+  --color-ink: #17241e;
+  --color-muted: #5c6a62;
+  --color-line: #ddd4c6;
+  --color-primary: #1b6b45;
+  --color-primary-foreground: #f7fbf8;
+  --color-accent: #e7f2eb;
+  --color-card: #fffcf7;
+  --color-danger: #8c2f2f;
+  --font-sans: 'Segoe UI', 'Avenir Next', 'Trebuchet MS', sans-serif;
+  --font-serif: Palatino, 'Palatino Linotype', Georgia, serif;
+}
+
+body {
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+}

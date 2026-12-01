@@ -1,0 +1,305 @@
+import { describe, expect, it } from 'vitest';
+import {
+  addProgress,
+  addReport,
+  applyClientUpdate,
+  buildClient,
+  buildWeightChart,
+  latestWeight,
+  normalizeClient,
+  searchClients,
+  sortProgress,
+  sortReports,
+  summarizeClients,
+  weightChange,
+  weightChangeSummary,
+} from '../lib/clients.js';
+
+const now = '2026-03-01T10:00:00.000Z';
+
+function client(overrides = {}) {
+  const result = buildClient(
+    {
+      fullName: 'Asha Mehta',
+      email: 'asha@example.com',
+      phone: '555-0100',
+      dateOfBirth: '1990-04-12',
+      heightCm: '164',
+      goal: 'Fat loss',
+      dietaryPreferences: 'Vegetarian',
+      allergies: 'Peanuts',
+      notes: 'Morning training',
+    },
+    { id: 'client-1', now },
+  );
+  if (!result.ok) throw new Error('fixture client should be valid');
+  return { ...result.client, ...overrides };
+}
+
+describe('client records', () => {
+  it('requires a name and rejects a bad email, date, or height', () => {
+    expect(normalizeClient({ fullName: '   ' }).errors.fullName).toBe('Name is required.');
+    expect(normalizeClient({ fullName: 'Asha', email: 'asha@' }).errors.email).toBe(
+      'Enter a valid email address.',
+    );
+    expect(normalizeClient({ fullName: 'Asha', email: '' }).errors.email).toBeUndefined();
+    expect(
+      normalizeClient({ fullName: 'Asha', dateOfBirth: '2026-02-31' }).errors.dateOfBirth,
+    ).toBe('Date of birth must be a real date.');
+    expect(
+      normalizeClient({ fullName: 'Asha', dateOfBirth: 'not-a-date' }).errors.dateOfBirth,
+    ).toBe('Date of birth must be a real date.');
+    expect(normalizeClient({ fullName: 'Asha', heightCm: '0' }).errors.heightCm).toMatch(
+      /centimetres/,
+    );
+    expect(normalizeClient({ fullName: 'Asha', heightCm: '301' }).errors.heightCm).toMatch(
+      /centimetres/,
+    );
+    expect(normalizeClient({ fullName: 'Asha', heightCm: 'abc' }).errors.heightCm).toMatch(
+      /centimetres/,
+    );
+  });
+
+  it('stores a trimmed client and a created history entry', () => {
+    const result = buildClient(
+      { fullName: '  Asha Mehta  ', email: ' asha@example.com ', heightCm: '164.24' },
+      { id: 'client-1', now },
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.client.fullName).toBe('Asha Mehta');
+    expect(result.client.email).toBe('asha@example.com');
+    expect(result.client.heightCm).toBe(164.2);
+    expect(result.client.history[0].message).toBe('Client record created.');
+    expect(buildClient({ fullName: '' }, { id: 'x', now }).ok).toBe(false);
+  });
+
+  it('records only the fields that changed', () => {
+    const original = client();
+    const same = applyClientUpdate(
+      original,
+      {
+        fullName: 'Asha Mehta',
+        email: 'asha@example.com',
+        phone: '555-0100',
+        dateOfBirth: '1990-04-12',
+        heightCm: '164',
+        goal: 'Fat loss',
+        dietaryPreferences: 'Vegetarian',
+        allergies: 'Peanuts',
+        notes: 'Morning training',
+      },
+      { now: '2026-03-02T10:00:00.000Z', historyId: 'h1' },
+    );
+    expect(same.ok && same.changed).toBe(false);
+
+    const renamed = applyClientUpdate(
+      original,
+      { ...original, fullName: 'Asha Shah', heightCm: '' },
+      { now: '2026-03-02T10:00:00.000Z', historyId: 'h2' },
+    );
+    expect(renamed.ok && renamed.changed).toBe(true);
+    if (renamed.ok && renamed.changed) {
+      expect(renamed.client.fullName).toBe('Asha Shah');
+      expect(renamed.client.heightCm).toBeNull();
+      expect(renamed.client.history.at(-1)?.message).toBe('Updated name, height.');
+    }
+
+    expect(applyClientUpdate(original, { fullName: '' }, { now, historyId: 'h3' }).ok).toBe(false);
+  });
+
+  it('adds progress in date order and reports newest first', () => {
+    const original = client();
+    expect(
+      addProgress(original, { date: '', weightKg: '' }, { id: 'p', historyId: 'h', now }).ok,
+    ).toBe(false);
+    expect(
+      addProgress(
+        original,
+        { date: '2026-02-31', weightKg: '-1' },
+        { id: 'p', historyId: 'h', now },
+      ).ok,
+    ).toBe(false);
+
+    const first = addProgress(
+      original,
+      { date: '2026-02-01', weightKg: '72.5', notes: ' Start ' },
+      { id: 'p1', historyId: 'h1', now: '2026-02-01T00:00:00.000Z' },
+    );
+    if (!first.ok) throw new Error('expected progress');
+    const second = addProgress(
+      first.client,
+      { date: '2026-01-01', weightKg: '74', notes: '' },
+      { id: 'p2', historyId: 'h2', now: '2026-01-15T00:00:00.000Z' },
+    );
+    if (!second.ok) throw new Error('expected progress');
+    expect(second.client.progress.map((entry) => entry.id)).toEqual(['p2', 'p1']);
+    expect(second.client.progress[1].notes).toBe('Start');
+    expect(latestWeight(second.client)?.weightKg).toBe(72.5);
+    expect(latestWeight(original)).toBeNull();
+    expect(second.client.history.at(-1)?.message).toBe('Progress recorded: 74 kg on 2026-01-01.');
+
+    const sameDay = sortProgress([
+      {
+        id: 'b',
+        date: '2026-01-01',
+        weightKg: 70,
+        notes: '',
+        createdAt: '2026-01-02T00:00:00.000Z',
+      },
+      {
+        id: 'a',
+        date: '2026-01-01',
+        weightKg: 71,
+        notes: '',
+        createdAt: '2026-01-01T00:00:00.000Z',
+      },
+    ]);
+    expect(sameDay.map((entry) => entry.id)).toEqual(['a', 'b']);
+
+    expect(
+      addReport(original, { title: '', date: '', summary: '' }, { id: 'r', historyId: 'h', now })
+        .ok,
+    ).toBe(false);
+    const badReport = addReport(
+      original,
+      { title: 'Week 1', date: 'bad', summary: '' },
+      { id: 'r', historyId: 'h', now },
+    );
+    expect(badReport.ok).toBe(false);
+
+    const older = addReport(
+      original,
+      { title: 'Week 1', date: '2026-01-01', summary: 'Settling in' },
+      { id: 'r1', historyId: 'h1', now: '2026-01-01T00:00:00.000Z' },
+    );
+    if (!older.ok) throw new Error('expected report');
+    const newer = addReport(
+      older.client,
+      { title: 'Week 4', date: '2026-02-01', summary: 'Protein target met' },
+      { id: 'r2', historyId: 'h2', now: '2026-02-01T00:00:00.000Z' },
+    );
+    if (!newer.ok) throw new Error('expected report');
+    expect(newer.client.reports.map((report) => report.id)).toEqual(['r2', 'r1']);
+    expect(newer.client.history.at(-1)?.message).toBe('Report added: Week 4.');
+
+    expect(
+      sortReports([
+        {
+          id: 'early',
+          title: 'A',
+          date: '2026-02-01',
+          summary: '',
+          createdAt: '2026-02-01T00:00:00.000Z',
+        },
+        {
+          id: 'late',
+          title: 'B',
+          date: '2026-02-01',
+          summary: '',
+          createdAt: '2026-02-02T00:00:00.000Z',
+        },
+      ]).map((report) => report.id),
+    ).toEqual(['late', 'early']);
+  });
+
+  it('summarises weight change and search', () => {
+    expect(weightChange([])).toBeNull();
+    expect(weightChangeSummary([])).toBeNull();
+    const steady = [
+      {
+        id: 'a',
+        date: '2026-01-01',
+        weightKg: 70,
+        notes: '',
+        createdAt: '2026-01-01T00:00:00.000Z',
+      },
+    ];
+    expect(weightChange(steady)).toBeNull();
+    const flat = [
+      ...steady,
+      {
+        id: 'b',
+        date: '2026-02-01',
+        weightKg: 70,
+        notes: '',
+        createdAt: '2026-02-01T00:00:00.000Z',
+      },
+    ];
+    expect(weightChangeSummary(flat)).toBe('No change from the first record.');
+    expect(
+      weightChangeSummary([
+        ...flat.slice(0, 1),
+        {
+          id: 'c',
+          date: '2026-02-01',
+          weightKg: 72.4,
+          notes: '',
+          createdAt: '2026-02-01T00:00:00.000Z',
+        },
+      ]),
+    ).toBe('Up 2.4 kg from the first record.');
+    expect(
+      weightChangeSummary([
+        {
+          id: 'a',
+          date: '2026-01-01',
+          weightKg: 72.5,
+          notes: '',
+          createdAt: '2026-01-01T00:00:00.000Z',
+        },
+        {
+          id: 'b',
+          date: '2026-02-01',
+          weightKg: 70.4,
+          notes: '',
+          createdAt: '2026-02-01T00:00:00.000Z',
+        },
+      ]),
+    ).toBe('Down 2.1 kg from the first record.');
+
+    const people = [
+      client(),
+      client({ id: 'client-2', fullName: 'Dev Shah', allergies: '', goal: '' }),
+    ];
+    expect(summarizeClients(people)).toEqual({ clientCount: 2, progressCount: 0, reportCount: 0 });
+    expect(searchClients(people, '  ')).toHaveLength(2);
+    expect(searchClients(people, 'PEANUTS')).toHaveLength(1);
+    expect(searchClients(people, 'nobody')).toHaveLength(0);
+  });
+
+  it('builds an empty, single-point, and flat weight chart', () => {
+    expect(buildWeightChart([]).points).toEqual([]);
+    const single = buildWeightChart([
+      {
+        id: 'a',
+        date: '2026-01-01',
+        weightKg: 70,
+        notes: '',
+        createdAt: '2026-01-01T00:00:00.000Z',
+      },
+    ]);
+    expect(single.points[0].x).toBe(320);
+    const flat = buildWeightChart(
+      [
+        {
+          id: 'a',
+          date: '2026-01-01',
+          weightKg: 70,
+          notes: '',
+          createdAt: '2026-01-01T00:00:00.000Z',
+        },
+        {
+          id: 'b',
+          date: '2026-02-01',
+          weightKg: 70,
+          notes: '',
+          createdAt: '2026-02-01T00:00:00.000Z',
+        },
+      ],
+      { width: 100, height: 40 },
+    );
+    expect(flat.points[0].y).toBe(flat.points[1].y);
+    expect(flat.line).toContain(',');
+  });
+});

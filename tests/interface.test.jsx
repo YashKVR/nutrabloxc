@@ -1,0 +1,254 @@
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ClientDirectory } from '../components/client-directory';
+import { ClientForm } from '../components/client-form';
+import { Field } from '../components/field';
+import { ProgressChart } from '../components/progress-chart';
+import { ProgressForm } from '../components/progress-form';
+import { ReportForm } from '../components/report-form';
+import { Badge } from '../components/ui/badge';
+import { Button } from '../components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
+import { Input } from '../components/ui/input';
+import { Label } from '../components/ui/label';
+import { Textarea } from '../components/ui/textarea';
+
+/** @param {Record<string, unknown>} [overrides] */
+function sampleClient(overrides = {}) {
+  return {
+    id: 'client-1',
+    fullName: 'Asha Mehta',
+    email: 'asha@example.com',
+    phone: '555-0100',
+    dateOfBirth: '1990-04-12',
+    heightCm: 164,
+    goal: 'Fat loss',
+    dietaryPreferences: 'Vegetarian',
+    allergies: 'Peanuts',
+    notes: 'Morning training',
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-02-02T03:04:00.000Z',
+    progress: [
+      {
+        id: 'p1',
+        date: '2026-02-01',
+        weightKg: 70.4,
+        notes: '',
+        createdAt: '2026-02-01T00:00:00.000Z',
+      },
+    ],
+    reports: [],
+    history: [],
+    ...overrides,
+  };
+}
+
+describe('interface', () => {
+  beforeEach(() => {
+    globalThis.__nav.push.mockClear();
+    globalThis.__nav.refresh.mockClear();
+  });
+
+  it('renders shadcn controls', () => {
+    render(
+      <Card>
+        <CardHeader>
+          <CardTitle>Information</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <Label htmlFor="note">Note</Label>
+          <Input id="note" className="mt-1" />
+          <Textarea id="note-body" />
+          <Badge>Goal</Badge>
+          <Badge variant="alert">Peanuts</Badge>
+          <Button size="sm" variant="outline" type="button">
+            Outline
+          </Button>
+          <Button asChild>
+            <a href="/clients/new">New client</a>
+          </Button>
+        </CardContent>
+      </Card>,
+    );
+    expect(screen.getByRole('heading', { name: 'Information' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'New client' })).toHaveAttribute(
+      'href',
+      '/clients/new',
+    );
+    expect(screen.getByText('Peanuts')).toBeInTheDocument();
+  });
+
+  it('shows a field error only when one is passed', () => {
+    const { rerender } = render(
+      <Field label="Name" name="fullName">
+        <Input id="fullName" />
+      </Field>,
+    );
+    expect(screen.queryByText('Name is required.')).not.toBeInTheDocument();
+    rerender(
+      <Field label="Name" name="fullName" error="Name is required.">
+        <Input id="fullName" />
+      </Field>,
+    );
+    expect(screen.getByText('Name is required.')).toBeInTheDocument();
+  });
+
+  it('filters the client directory', async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<ClientDirectory clients={[]} />);
+    expect(screen.getByText(/No clients yet/)).toBeInTheDocument();
+
+    rerender(
+      <ClientDirectory
+        clients={[
+          sampleClient(),
+          sampleClient({
+            id: 'client-2',
+            fullName: 'Dev Shah',
+            goal: '',
+            allergies: '',
+            progress: [],
+          }),
+        ]}
+      />,
+    );
+    expect(screen.getByText('70.4 kg')).toBeInTheDocument();
+    expect(screen.getByText('No weight yet')).toBeInTheDocument();
+    expect(screen.getByText('No goal recorded yet.')).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText('Search clients'), 'peanuts');
+    expect(screen.getByRole('link', { name: /Asha Mehta/ })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Dev Shah/ })).not.toBeInTheDocument();
+
+    await user.clear(screen.getByLabelText('Search clients'));
+    await user.type(screen.getByLabelText('Search clients'), 'nobody-xyz');
+    expect(screen.getByText('No clients match that search.')).toBeInTheDocument();
+  });
+
+  it('draws a weight chart only when progress exists', () => {
+    const { rerender } = render(<ProgressChart progress={[]} />);
+    expect(screen.queryByRole('img', { name: 'Weight over time' })).not.toBeInTheDocument();
+    rerender(
+      <ProgressChart
+        progress={[
+          {
+            id: 'a',
+            date: '2026-01-01',
+            weightKg: 72,
+            notes: '',
+            createdAt: '2026-01-01T00:00:00.000Z',
+          },
+          {
+            id: 'b',
+            date: '2026-02-01',
+            weightKg: 70,
+            notes: '',
+            createdAt: '2026-02-01T00:00:00.000Z',
+          },
+        ]}
+      />,
+    );
+    expect(screen.getByRole('img', { name: 'Weight over time' })).toBeInTheDocument();
+  });
+
+  it('saves a new client and reports field errors', async () => {
+    const user = userEvent.setup();
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: false,
+      json: async () => ({
+        errors: { fullName: 'Name is required.', email: 'Enter a valid email address.' },
+      }),
+    });
+    render(<ClientForm mode="create" action="/api/clients" />);
+    await user.click(screen.getByRole('button', { name: 'Save client' }));
+    expect(await screen.findByRole('status')).toHaveTextContent('Check the highlighted fields.');
+    expect(screen.getByText('Name is required.')).toBeInTheDocument();
+
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ client: { id: 'client-9' } }),
+    });
+    await user.type(screen.getByLabelText('Name'), 'Asha Mehta');
+    await user.click(screen.getByRole('button', { name: 'Save client' }));
+    expect(globalThis.__nav.push).toHaveBeenCalledWith('/clients/client-9');
+  });
+
+  it('saves edits and leaves unchanged records alone', async () => {
+    const user = userEvent.setup();
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ changed: false, client: sampleClient() }),
+    });
+    render(<ClientForm mode="edit" action="/api/clients/client-1" client={sampleClient()} />);
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(await screen.findByRole('status')).toHaveTextContent('No changes to save.');
+
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ changed: true, client: sampleClient({ phone: '555-0199' }) }),
+    });
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(await screen.findByRole('status')).toHaveTextContent('Saved.');
+    expect(globalThis.__nav.refresh).toHaveBeenCalled();
+  });
+
+  it('shows a saving state while the client request is open', async () => {
+    const user = userEvent.setup();
+    /** @type {(value: unknown) => void} */
+    let resolveFetch = () => {};
+    global.fetch = vi.fn().mockReturnValue(
+      new Promise((resolve) => {
+        resolveFetch = resolve;
+      }),
+    );
+    render(<ClientForm mode="create" action="/api/clients" />);
+    await user.type(screen.getByLabelText('Name'), 'Asha');
+    await user.click(screen.getByRole('button', { name: 'Save client' }));
+    expect(screen.getByRole('button', { name: 'Saving...' })).toBeDisabled();
+    resolveFetch({
+      ok: true,
+      json: async () => ({ client: { id: 'client-3' } }),
+    });
+    expect(await screen.findByRole('button', { name: 'Save client' })).toBeEnabled();
+  });
+
+  it('adds progress and reports', async () => {
+    const user = userEvent.setup();
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: false,
+      json: async () => ({ errors: { weightKg: 'Weight is required.' } }),
+    });
+    render(<ProgressForm clientId="client-1" />);
+    await user.click(screen.getByRole('button', { name: 'Add progress' }));
+    expect(await screen.findByText('Weight is required.')).toBeInTheDocument();
+
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ entry: { id: 'p1' } }),
+    });
+    await user.type(screen.getByLabelText('Weight (kg)'), '70');
+    await user.click(screen.getByRole('button', { name: 'Add progress' }));
+    expect(await screen.findByRole('status')).toHaveTextContent('Progress saved.');
+    expect(globalThis.__nav.refresh).toHaveBeenCalled();
+
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: false,
+      json: async () => ({
+        errors: { title: 'Title is required.', summary: 'Summary is required.' },
+      }),
+    });
+    render(<ReportForm clientId="client-1" />);
+    await user.click(screen.getByRole('button', { name: 'Add report' }));
+    expect(await screen.findByText('Title is required.')).toBeInTheDocument();
+
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ report: { id: 'r1' } }),
+    });
+    await user.type(screen.getByLabelText('Report title'), 'Week 4');
+    await user.type(screen.getByLabelText('Summary'), 'Protein target met');
+    await user.click(screen.getByRole('button', { name: 'Add report' }));
+    expect(await screen.findByText('Report saved.')).toBeInTheDocument();
+  });
+});
