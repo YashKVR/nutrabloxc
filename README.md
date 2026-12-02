@@ -2,7 +2,7 @@
 
 Private workspace for one nutritionist to keep client information, progress, reports, and history.
 
-A password in `APP_PASSWORD` opens the workspace. Set it in `.env.local` locally, and in the Vercel project environment for a deploy. Records are stored in `data/store.json`. Uploaded report files and progress photos are stored in `data/files`.
+A password in `APP_PASSWORD` opens the workspace. Client records are kept in a private Google spreadsheet, and uploads go in a private Drive folder. Diet foods come from `Indian-Food-Database.csv`. Set the Google values in `.env.local`, then use Connect Google once.
 
 ## Scripts
 

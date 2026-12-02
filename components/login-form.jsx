@@ -3,7 +3,9 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Field } from '@/components/field';
+import { Spinner } from '@/components/spinner';
 import { Button } from '@/components/ui/button';
+import { readJson, SERVER_UNREACHABLE } from '@/lib/read-json';
 import { Input } from '@/components/ui/input';
 
 export function LoginForm() {
@@ -23,13 +25,15 @@ export function LoginForm() {
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ password }),
       });
-      const data = await response.json();
+      const data = await readJson(response);
       if (!response.ok) {
         setError(data.error || 'Wrong password.');
         return;
       }
       router.push('/');
       router.refresh();
+    } catch {
+      setError(SERVER_UNREACHABLE);
     } finally {
       setPending(false);
     }
@@ -48,6 +52,7 @@ export function LoginForm() {
         />
       </Field>
       <Button type="submit" disabled={pending}>
+        {pending ? <Spinner /> : null}
         {pending ? 'Checking...' : 'Unlock'}
       </Button>
     </form>

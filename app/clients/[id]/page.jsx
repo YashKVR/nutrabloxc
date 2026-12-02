@@ -8,9 +8,14 @@ import { ProgressPhotoForm } from '@/components/progress-photo-form';
 import { ReportForm } from '@/components/report-form';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { GoogleConnect, Notice } from '@/components/google-connect';
 import { latestWeight, sortProgress, weightChangeSummary } from '@/lib/clients';
+import { mealTotals } from '@/lib/food-math';
+import { loadFoods } from '@/lib/foods';
 import { displayHeight, displayText, formatDate, formatWhen } from '@/lib/format';
+import { googleConnected, usesGoogle } from '@/lib/google-config';
 import { getClient } from '@/lib/repository';
+import { StorageError } from '@/lib/storage-error';
 
 export const dynamic = 'force-dynamic';
 
@@ -29,8 +34,23 @@ function Fact({ label, value }) {
 /** @param {{ params: Promise<{ id: string }> }} props */
 export default async function ClientPage({ params }) {
   const { id } = await params;
-  const client = getClient(id);
+  if (usesGoogle() && !googleConnected()) return <GoogleConnect />;
+  let client;
+  try {
+    client = await getClient(id);
+  } catch (error) {
+    if (error instanceof StorageError) return <GoogleConnect message={error.message} />;
+    throw error;
+  }
   if (!client) notFound();
+  /** @type {import('@/lib/food-math').Food[]} */
+  let foods = [];
+  let foodError = '';
+  try {
+    foods = loadFoods();
+  } catch (error) {
+    foodError = error instanceof StorageError ? error.message : 'The food list could not be read.';
+  }
 
   const latest = latestWeight(client);
   const change = weightChangeSummary(client.progress);
@@ -212,18 +232,39 @@ export default async function ClientPage({ params }) {
             <p className="text-sm text-muted">No meal plans yet.</p>
           ) : (
             <ul className="grid gap-4">
-              {client.mealPlans.map((plan) => (
-                <li key={plan.id} className="grid gap-1 border-b border-line pb-4 last:border-0">
-                  <span className="flex flex-wrap items-baseline justify-between gap-2">
-                    <span className="font-medium">{plan.title}</span>
-                    <span className="text-xs text-muted">{formatDate(plan.date)}</span>
-                  </span>
-                  <p className="text-sm whitespace-pre-wrap text-ink">{plan.details}</p>
-                </li>
-              ))}
+              {client.mealPlans.map((plan) => {
+                const totals = mealTotals(plan.items);
+                return (
+                  <li key={plan.id} className="grid gap-2 border-b border-line pb-4 last:border-0">
+                    <span className="flex flex-wrap items-baseline justify-between gap-2">
+                      <span className="font-medium">{plan.title}</span>
+                      <span className="text-xs text-muted">{formatDate(plan.date)}</span>
+                    </span>
+                    {plan.details ? (
+                      <p className="text-sm whitespace-pre-wrap text-ink">{plan.details}</p>
+                    ) : null}
+                    {plan.items.length > 0 ? (
+                      <ul className="grid gap-1 text-sm">
+                        {plan.items.map((item, index) => (
+                          <li key={`${plan.id}-${index}`}>
+                            {item.meal}: {item.foodName} · {item.portions} portion
+                            {item.portions === 1 ? '' : 's'} · {item.calories} kcal · {item.protein}{' '}
+                            g protein
+                          </li>
+                        ))}
+                        <li className="font-medium">
+                          Total {totals.calories} kcal · {totals.protein} g protein · {totals.carbs}{' '}
+                          g carbs · {totals.fats} g fat
+                        </li>
+                      </ul>
+                    ) : null}
+                  </li>
+                );
+              })}
             </ul>
           )}
-          <MealPlanForm clientId={client.id} />
+          {foodError ? <Notice title="Food list" message={foodError} /> : null}
+          <MealPlanForm clientId={client.id} foods={foods} />
         </CardContent>
       </Card>
 

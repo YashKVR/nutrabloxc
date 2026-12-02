@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { withStorage } from '@/lib/api-error';
 import { addProgressPhoto } from '@/lib/clients';
 import { addClientPhoto, getClient } from '@/lib/repository';
 import { imageContentType, isUploadedFile, MAX_UPLOAD_BYTES, saveClientFile } from '@/lib/uploads';
@@ -14,14 +15,14 @@ function fieldText(value) {
  * @param {Request} request
  * @param {{ params: Promise<{ id: string }> }} context
  */
-export async function POST(request, context) {
+async function createPhoto(request, context) {
   const { id } = await context.params;
   const form = await request.formData();
   const input = {
     date: fieldText(form.get('date')),
     note: fieldText(form.get('note')),
   };
-  const client = getClient(id);
+  const client = await getClient(id);
   if (!client) return NextResponse.json({ error: 'Client not found.' }, { status: 404 });
 
   const uploads = form.getAll('image').filter(isUploadedFile);
@@ -57,10 +58,12 @@ export async function POST(request, context) {
   }
 
   const image = await saveClientFile(id, upload);
-  const result = addClientPhoto(id, input, image);
+  const result = await addClientPhoto(id, input, image);
   if (!result.ok) {
     if ('error' in result) return NextResponse.json({ error: result.error }, { status: 404 });
     return NextResponse.json({ errors: result.errors }, { status: 400 });
   }
   return NextResponse.json({ client: result.client, photo: result.photo }, { status: 201 });
 }
+
+export const POST = withStorage(createPhoto);

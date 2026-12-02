@@ -20,12 +20,8 @@ import { useTempDatabase } from './temp-db.js';
 describe('pages', () => {
   useTempDatabase();
 
-  it('renders the workspace shell and an empty directory', () => {
-    render(
-      <RootLayout>
-        <HomePage />
-      </RootLayout>,
-    );
+  it('renders the workspace shell and an empty directory', async () => {
+    render(<RootLayout>{await HomePage({})}</RootLayout>);
     expect(screen.getByText('Nutrablox')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Log out' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Clients' })).toBeInTheDocument();
@@ -33,27 +29,27 @@ describe('pages', () => {
     expect(screen.getByText(/No clients yet/)).toBeInTheDocument();
     render(<LoginPage />);
     expect(screen.getByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
-    render(<NewClientPage />);
+    render(NewClientPage());
     expect(screen.getByRole('heading', { name: 'New client' })).toBeInTheDocument();
     render(<NotFound />);
     expect(screen.getByRole('heading', { name: 'Client not found' })).toBeInTheDocument();
   });
 
-  it('counts a single client, progress note, and report', () => {
-    const created = createClient({ fullName: 'Asha Mehta', goal: 'Fat loss' });
+  it('counts a single client, progress note, and report', async () => {
+    const created = await createClient({ fullName: 'Asha Mehta', goal: 'Fat loss' });
     if (!created.ok) throw new Error('expected client');
-    addClientProgress(created.client.id, { date: '2026-01-10', weightKg: '70', notes: '' });
-    addClientReport(created.client.id, {
+    await addClientProgress(created.client.id, { date: '2026-01-10', weightKg: '70', notes: '' });
+    await addClientReport(created.client.id, {
       title: 'Week 1',
       date: '2026-01-10',
       summary: 'Settling in',
     });
-    render(<HomePage />);
+    render(await HomePage({}));
     expect(screen.getByText('1 client · 1 progress note · 1 report')).toBeInTheDocument();
   });
 
   it('shows a full client record and a sparse one', async () => {
-    const down = createClient({
+    const down = await createClient({
       fullName: 'Asha Mehta',
       email: 'asha@example.com',
       phone: '555-0100',
@@ -65,9 +61,13 @@ describe('pages', () => {
       notes: 'Morning training',
     });
     if (!down.ok) throw new Error('expected client');
-    addClientProgress(down.client.id, { date: '2026-01-10', weightKg: '72.5', notes: 'Start' });
-    addClientProgress(down.client.id, { date: '2026-02-10', weightKg: '70.4', notes: '' });
-    addClientReport(
+    await addClientProgress(down.client.id, {
+      date: '2026-01-10',
+      weightKg: '72.5',
+      notes: 'Start',
+    });
+    await addClientProgress(down.client.id, { date: '2026-02-10', weightKg: '70.4', notes: '' });
+    await addClientReport(
       down.client.id,
       {
         title: 'Week 4',
@@ -84,7 +84,7 @@ describe('pages', () => {
         },
       ],
     );
-    addClientPhoto(
+    await addClientPhoto(
       down.client.id,
       { date: '2026-03-01', note: 'Front view' },
       {
@@ -95,21 +95,22 @@ describe('pages', () => {
         storedName: 'photo-1-front.png',
       },
     );
-    addClientMealPlan(down.client.id, {
+    await addClientMealPlan(down.client.id, {
       title: 'March plan',
       date: '2026-03-01',
       details: 'Oats, dal, fruit',
+      items: [{ meal: 'Breakfast', foodId: 'IN001', portions: 1 }],
     });
 
-    const steady = createClient({ fullName: 'Dev Shah' });
+    const steady = await createClient({ fullName: 'Dev Shah' });
     if (!steady.ok) throw new Error('expected client');
-    addClientProgress(steady.client.id, { date: '2026-01-01', weightKg: '80' });
-    addClientProgress(steady.client.id, { date: '2026-02-01', weightKg: '80' });
+    await addClientProgress(steady.client.id, { date: '2026-01-01', weightKg: '80' });
+    await addClientProgress(steady.client.id, { date: '2026-02-01', weightKg: '80' });
 
-    const up = createClient({ fullName: 'Ria Sen' });
+    const up = await createClient({ fullName: 'Ria Sen' });
     if (!up.ok) throw new Error('expected client');
-    addClientProgress(up.client.id, { date: '2026-01-01', weightKg: '60' });
-    addClientProgress(up.client.id, { date: '2026-02-01', weightKg: '61.5' });
+    await addClientProgress(up.client.id, { date: '2026-01-01', weightKg: '60' });
+    await addClientProgress(up.client.id, { date: '2026-02-01', weightKg: '61.5' });
 
     render(await ClientPage({ params: Promise.resolve({ id: down.client.id }) }));
     expect(screen.getByRole('heading', { name: 'Asha Mehta' })).toBeInTheDocument();
@@ -135,7 +136,7 @@ describe('pages', () => {
     render(await ClientPage({ params: Promise.resolve({ id: up.client.id }) }));
     expect(screen.getByText('Up 1.5 kg from the first record.')).toBeInTheDocument();
 
-    const empty = createClient({ fullName: 'No Visits' });
+    const empty = await createClient({ fullName: 'No Visits' });
     if (!empty.ok) throw new Error('expected client');
     cleanup();
     render(await ClientPage({ params: Promise.resolve({ id: empty.client.id }) }));
@@ -150,10 +151,10 @@ describe('pages', () => {
     );
   });
 
-  it('counts more than one client on the directory', () => {
-    createClient({ fullName: 'Asha Mehta' });
-    createClient({ fullName: 'Dev Shah' });
-    render(<HomePage />);
+  it('counts more than one client on the directory', async () => {
+    await createClient({ fullName: 'Asha Mehta' });
+    await createClient({ fullName: 'Dev Shah' });
+    render(await HomePage({}));
     expect(screen.getByText(/2 clients · 0 progress notes · 0 reports/)).toBeInTheDocument();
   });
 });

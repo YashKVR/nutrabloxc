@@ -316,7 +316,7 @@ describe('client routes', () => {
           request('http://localhost/api/clients/missing/meal-plans', 'POST', {
             title: 'March plan',
             date: '2026-03-01',
-            details: 'Oats',
+            items: [],
           }),
           context('missing'),
         )
@@ -328,7 +328,7 @@ describe('client routes', () => {
           request(`http://localhost/api/clients/${client.id}/meal-plans`, 'POST', {
             title: '',
             date: '',
-            details: '',
+            items: [],
           }),
           context(client.id),
         )
@@ -338,7 +338,7 @@ describe('client routes', () => {
       request(`http://localhost/api/clients/${client.id}/meal-plans`, 'POST', {
         title: 'March plan',
         date: '2026-03-01',
-        details: 'Oats, dal, fruit',
+        items: [{ meal: 'Breakfast', foodId: 'IN001', portions: 1 }],
       }),
       context(client.id),
     );

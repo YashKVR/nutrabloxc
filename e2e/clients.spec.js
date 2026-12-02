@@ -95,21 +95,25 @@ test('nutritionist keeps a client record, progress, and report', async ({ page }
 
   await page.getByLabel('Meal plan title').fill('March plan');
   await page.getByLabel('Meal plan date').fill('2026-03-01');
-  await page.getByLabel('Details').fill('Oats, dal, fruit');
-  await expect(page.getByLabel('Meal plan title')).toHaveValue('March plan');
-  await expect(page.getByLabel('Details')).toHaveValue('Oats, dal, fruit');
-  await page.getByRole('button', { name: 'Add meal plan' }).click();
+  await page.getByLabel('Food', { exact: true }).selectOption('IN001');
+  await page.getByRole('button', { name: 'Add food' }).click();
+  await expect(page.getByText('Breakfast: Besan (chickpea flour)')).toBeVisible();
+  await page.getByRole('button', { name: 'Save diet' }).click();
   await expect(page.getByText('Meal plan added: March plan.')).toBeVisible();
-  await expect(page.getByText('Oats, dal, fruit')).toBeVisible();
+  await expect(
+    page.getByText('Breakfast: Besan (chickpea flour) · 1 portion · 89 kcal'),
+  ).toBeVisible();
 
   await page.getByLabel('Meal plan title').fill('April plan');
   await page.getByLabel('Meal plan date').fill('2026-04-01');
-  await page.getByLabel('Details').fill('Eggs, rice, yogurt');
-  await expect(page.getByLabel('Meal plan title')).toHaveValue('April plan');
-  await page.getByRole('button', { name: 'Add meal plan' }).click();
+  await page.getByLabel('Meal', { exact: true }).selectOption('Lunch');
+  await page.getByLabel('Food', { exact: true }).selectOption('IN012');
+  await page.getByLabel('Portions').fill('2');
+  await page.getByRole('button', { name: 'Add food' }).click();
+  await page.getByRole('button', { name: 'Save diet' }).click();
   await expect(page.getByText('Meal plan added: April plan.')).toBeVisible();
   await expect(page.getByText('March plan', { exact: true })).toBeVisible();
-  await expect(page.getByText('Eggs, rice, yogurt')).toBeVisible();
+  await expect(page.getByText('Lunch: Moong dal tadka (yellow)')).toBeVisible();
 
   await page.goto('/');
   await expect(page.getByRole('link', { name: /Asha Mehta/ })).toBeVisible();

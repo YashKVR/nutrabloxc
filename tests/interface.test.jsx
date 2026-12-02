@@ -271,21 +271,37 @@ describe('interface', () => {
     await user.click(screen.getByRole('button', { name: 'Add progress photo' }));
     expect(await screen.findByText('Progress photo saved.')).toBeInTheDocument();
 
-    global.fetch = vi.fn().mockResolvedValue({
-      ok: false,
-      json: async () => ({ errors: { details: 'Write the meal plan.' } }),
-    });
-    render(<MealPlanForm clientId="client-1" />);
-    await user.click(screen.getByRole('button', { name: 'Add meal plan' }));
-    expect(await screen.findByText('Write the meal plan.')).toBeInTheDocument();
+    const foods = [
+      {
+        id: 'IN001',
+        name: 'Besan (chickpea flour)',
+        localName: 'Besan',
+        category: 'Dal & Legumes',
+        portionSize: '0.25',
+        unit: 'cup',
+        calories: 89,
+        protein: 5.2,
+        carbs: 13.3,
+        fats: 1.5,
+        fibre: 2.5,
+      },
+    ];
+    render(<MealPlanForm clientId="client-1" foods={foods} />);
+    await user.click(screen.getByRole('button', { name: 'Save diet' }));
+    expect(await screen.findByText('Add at least one food.')).toBeInTheDocument();
+
+    global.fetch = vi.fn().mockRejectedValue(new Error('offline'));
+    await user.selectOptions(screen.getByLabelText('Food'), 'IN001');
+    await user.click(screen.getByRole('button', { name: 'Add food' }));
+    await user.click(screen.getByRole('button', { name: 'Save diet' }));
+    expect(await screen.findByText('Could not reach the server. Try again.')).toBeInTheDocument();
 
     global.fetch = vi.fn().mockResolvedValue({
       ok: true,
       json: async () => ({ mealPlan: { id: 'm1' } }),
     });
     await user.type(screen.getByLabelText('Meal plan title'), 'March plan');
-    await user.type(screen.getByLabelText('Details'), 'Oats, dal, fruit');
-    await user.click(screen.getByRole('button', { name: 'Add meal plan' }));
+    await user.click(screen.getByRole('button', { name: 'Save diet' }));
     expect(await screen.findByText('Meal plan saved.')).toBeInTheDocument();
   });
 

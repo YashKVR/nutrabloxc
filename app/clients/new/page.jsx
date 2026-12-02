@@ -1,8 +1,11 @@
 import Link from 'next/link';
 import { ClientForm } from '@/components/client-form';
+import { GoogleConnect } from '@/components/google-connect';
 import { Card, CardContent } from '@/components/ui/card';
+import { googleConnected, usesGoogle } from '@/lib/google-config';
 
 export default function NewClientPage() {
+  if (usesGoogle() && !googleConnected()) return <GoogleConnect />;
   return (
     <div className="grid gap-6">
       <div>

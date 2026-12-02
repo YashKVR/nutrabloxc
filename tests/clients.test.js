@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { loadFoods } from '../lib/foods.js';
 import {
   addMealPlan,
   addProgress,
@@ -380,25 +381,40 @@ describe('client records', () => {
     expect(findClientFile(secondPhoto.client, 'img-2')?.id).toBe('img-2');
 
     expect(
-      addMealPlan(original, { title: '', date: '', details: '' }, { id: 'm', historyId: 'h', now })
+      addMealPlan(original, { title: '', date: '', items: [] }, { id: 'm', historyId: 'h', now })
         .ok,
     ).toBe(false);
     const noPlans = client();
     delete noPlans.mealPlans;
+    const foods = loadFoods();
     const olderPlan = addMealPlan(
       noPlans,
-      { title: 'March plan', date: '2026-03-01', details: ' Oats ' },
+      {
+        title: 'March plan',
+        date: '2026-03-01',
+        details: ' Oats ',
+        items: [{ meal: 'Breakfast', foodId: 'IN001', portions: 1 }],
+      },
       { id: 'm1', historyId: 'h1', now: '2026-03-01T00:00:00.000Z' },
+      foods,
     );
     if (!olderPlan.ok) throw new Error('expected meal plan');
     const newerPlan = addMealPlan(
       olderPlan.client,
-      { title: 'April plan', date: '2026-04-01', details: 'Dal' },
+      {
+        title: 'April plan',
+        date: '2026-04-01',
+        details: 'Dal',
+        items: [{ meal: 'Lunch', foodId: 'IN001', portions: 2 }],
+      },
       { id: 'm2', historyId: 'h2', now: '2026-04-01T00:00:00.000Z' },
+      foods,
     );
     if (!newerPlan.ok) throw new Error('expected meal plan');
     expect(newerPlan.client.mealPlans.map((plan) => plan.id)).toEqual(['m2', 'm1']);
     expect(newerPlan.client.mealPlans[1].details).toBe('Oats');
+    expect(newerPlan.client.mealPlans[1].items[0].calories).toBe(89);
+    expect(newerPlan.client.mealPlans[0].items[0].calories).toBe(178);
     expect(newerPlan.client.history.at(-1)?.message).toBe('Meal plan added: April plan.');
 
     const legacy = presentClient(

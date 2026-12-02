@@ -18,77 +18,79 @@ const input = {
   goal: 'Fat loss',
 };
 
+const breakfast = { meal: 'Breakfast', foodId: 'IN001', portions: 1 };
+
 describe('repository', () => {
   useTempDatabase();
 
-  it('creates, lists, and updates a client', () => {
-    expect(createClient({ fullName: '' }).ok).toBe(false);
+  it('creates, lists, and updates a client', async () => {
+    expect((await createClient({ fullName: '' })).ok).toBe(false);
     expect(readDb().clients).toHaveLength(0);
 
-    const created = createClient(input);
+    const created = await createClient(input);
     expect(created.ok).toBe(true);
     if (!created.ok) return;
-    const older = createClient({ fullName: 'Dev Shah' });
+    const older = await createClient({ fullName: 'Dev Shah' });
     if (!older.ok) return;
-    expect(getClient('missing')).toBeNull();
-    expect(getClient(created.client.id)?.fullName).toBe('Asha Mehta');
+    expect(await getClient('missing')).toBeNull();
+    expect((await getClient(created.client.id))?.fullName).toBe('Asha Mehta');
 
-    const unchanged = updateClient(created.client.id, input);
+    const unchanged = await updateClient(created.client.id, input);
     expect(unchanged.ok && unchanged.changed).toBe(false);
-    expect(updateClient('missing', input)).toEqual({ ok: false, error: 'Client not found.' });
-    expect(updateClient(created.client.id, { fullName: '' }).ok).toBe(false);
+    expect(await updateClient('missing', input)).toEqual({ ok: false, error: 'Client not found.' });
+    expect((await updateClient(created.client.id, { fullName: '' })).ok).toBe(false);
 
-    const renamed = updateClient(created.client.id, { ...input, phone: '555-0100' });
+    const renamed = await updateClient(created.client.id, { ...input, phone: '555-0100' });
     expect(renamed.ok && renamed.changed).toBe(true);
-    expect(listClients()[0].id).toBe(created.client.id);
-    expect(listClients().map((client) => client.fullName)).toContain('Dev Shah');
+    expect((await listClients())[0].id).toBe(created.client.id);
+    expect((await listClients()).map((client) => client.fullName)).toContain('Dev Shah');
     expect(older.client.fullName).toBe('Dev Shah');
   });
 
-  it('stores progress and reports on the client', () => {
-    const created = createClient(input);
+  it('stores progress and reports on the client', async () => {
+    const created = await createClient(input);
     if (!created.ok) throw new Error('expected client');
     const id = created.client.id;
 
-    expect(addClientProgress('missing', { date: '2026-01-01', weightKg: '70' })).toEqual({
+    expect(await addClientProgress('missing', { date: '2026-01-01', weightKg: '70' })).toEqual({
       ok: false,
       error: 'Client not found.',
     });
-    expect(addClientProgress(id, { date: '', weightKg: '' }).ok).toBe(false);
-    const progress = addClientProgress(id, {
+    expect((await addClientProgress(id, { date: '', weightKg: '' })).ok).toBe(false);
+    const progress = await addClientProgress(id, {
       date: '2026-01-10',
       weightKg: '72.5',
       notes: 'Start',
     });
     expect(progress.ok).toBe(true);
-    expect(getClient(id)?.progress).toHaveLength(1);
+    expect((await getClient(id))?.progress).toHaveLength(1);
 
     expect(
-      addClientReport('missing', { title: 'Week 1', date: '2026-01-10', summary: 'Ok' }),
+      await addClientReport('missing', { title: 'Week 1', date: '2026-01-10', summary: 'Ok' }),
     ).toEqual({
       ok: false,
       error: 'Client not found.',
     });
-    expect(addClientReport(id, { title: '', date: '', summary: '' }).ok).toBe(false);
-    const report = addClientReport(id, {
+    expect((await addClientReport(id, { title: '', date: '', summary: '' })).ok).toBe(false);
+    const report = await addClientReport(id, {
       title: 'Week 4',
       date: '2026-02-10',
       summary: 'Protein target met',
     });
     expect(report.ok).toBe(true);
-    expect(getClient(id)?.reports[0].title).toBe('Week 4');
-    expect(getClient(id)?.history.map((entry) => entry.type)).toEqual([
+    expect((await getClient(id))?.reports[0].title).toBe('Week 4');
+    expect((await getClient(id))?.history.map((entry) => entry.type)).toEqual([
       'created',
       'progress',
       'report',
     ]);
 
-    expect(addClientPhoto('missing', { date: '2026-03-01' }, null)).toEqual({
+    expect(await addClientPhoto('missing', { date: '2026-03-01' }, null)).toEqual({
       ok: false,
       error: 'Client not found.',
     });
-    expect(addClientPhoto(id, { date: '' }, null).ok).toBe(false);
-    const photo = addClientPhoto(
+    expect((await addClientPhoto(id, { date: '' }, null)).ok).toBe(false);
+    const photo = await addClientPhoto(
       id,
       { date: '2026-03-01', note: 'Front' },
       {
@@ -100,35 +102,40 @@ describe('repository', () => {
       },
     );
     expect(photo.ok).toBe(true);
-    expect(getClient(id)?.photos[0].note).toBe('Front');
+    expect((await getClient(id))?.photos[0].note).toBe('Front');
 
     expect(
-      addClientMealPlan('missing', { title: 'March', date: '2026-03-01', details: 'Oats' }),
+      await addClientMealPlan('missing', {
+        title: 'March',
+        date: '2026-03-01',
+        items: [breakfast],
+      }),
     ).toEqual({ ok: false, error: 'Client not found.' });
-    expect(addClientMealPlan(id, { title: '', date: '', details: '' }).ok).toBe(false);
-    const plan = addClientMealPlan(id, {
+    expect((await addClientMealPlan(id, { title: '', date: '', items: [] })).ok).toBe(false);
+    const plan = await addClientMealPlan(id, {
       title: 'March plan',
       date: '2026-03-01',
       details: 'Oats',
+      items: [breakfast],
     });
     expect(plan.ok).toBe(true);
-    expect(getClient(id)?.mealPlans[0].title).toBe('March plan');
+    expect((await getClient(id))?.mealPlans[0].title).toBe('March plan');
 
     const db = readDb();
     const stored = db.clients.find((item) => item.id === id);
     if (!stored) throw new Error('expected stored client');
     delete stored.photos;
     delete stored.mealPlans;
-    stored.reports = stored.reports.map((report) => ({
-      id: report.id,
-      title: report.title,
-      date: report.date,
-      summary: report.summary,
-      createdAt: report.createdAt,
+    stored.reports = stored.reports.map((entry) => ({
+      id: entry.id,
+      title: entry.title,
+      date: entry.date,
+      summary: entry.summary,
+      createdAt: entry.createdAt,
     }));
     writeDb(db);
-    expect(getClient(id)?.photos).toEqual([]);
-    expect(getClient(id)?.mealPlans).toEqual([]);
-    expect(getClient(id)?.reports[0].files).toEqual([]);
+    expect((await getClient(id))?.photos).toEqual([]);
+    expect((await getClient(id))?.mealPlans).toEqual([]);
+    expect((await getClient(id))?.reports[0].files).toEqual([]);
   });
 });

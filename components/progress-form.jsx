@@ -3,7 +3,9 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Field } from '@/components/field';
+import { Spinner } from '@/components/spinner';
 import { Button } from '@/components/ui/button';
+import { readJson, SERVER_UNREACHABLE } from '@/lib/read-json';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 
@@ -30,16 +32,18 @@ export function ProgressForm({ clientId }) {
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(body),
       });
-      const data = await response.json();
+      const data = await readJson(response);
       if (!response.ok) {
         setErrors(data.errors ?? {});
-        setMessage('Check the highlighted fields.');
+        setMessage(data.error || 'Check the highlighted fields.');
         return;
       }
       setErrors({});
       setMessage('Progress saved.');
       form.reset();
       router.refresh();
+    } catch {
+      setMessage(SERVER_UNREACHABLE);
     } finally {
       setPending(false);
     }
@@ -74,6 +78,7 @@ export function ProgressForm({ clientId }) {
       </div>
       <div className="flex flex-wrap items-center gap-3">
         <Button type="submit" disabled={pending}>
+          {pending ? <Spinner /> : null}
           {pending ? 'Saving...' : 'Add progress'}
         </Button>
         {message ? (

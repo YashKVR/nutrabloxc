@@ -3,7 +3,9 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Field } from '@/components/field';
+import { Spinner } from '@/components/spinner';
 import { Button } from '@/components/ui/button';
+import { readJson, SERVER_UNREACHABLE } from '@/lib/read-json';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 
@@ -28,16 +30,18 @@ export function ReportForm({ clientId }) {
         method: 'POST',
         body: new FormData(form),
       });
-      const data = await response.json();
+      const data = await readJson(response);
       if (!response.ok) {
         setErrors(data.errors ?? {});
-        setMessage('Check the highlighted fields.');
+        setMessage(data.error || 'Check the highlighted fields.');
         return;
       }
       setErrors({});
       setMessage('Report saved.');
       form.reset();
       router.refresh();
+    } catch {
+      setMessage(SERVER_UNREACHABLE);
     } finally {
       setPending(false);
     }
@@ -94,6 +98,7 @@ export function ReportForm({ clientId }) {
       </div>
       <div className="flex flex-wrap items-center gap-3">
         <Button type="submit" disabled={pending}>
+          {pending ? <Spinner /> : null}
           {pending ? 'Saving...' : 'Add report'}
         </Button>
         {message ? (
