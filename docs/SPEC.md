@@ -34,5 +34,5 @@ Our goal is to be able to track client's data, reports etc so that Nutrionist's 
 
 - No submission of the papers to an insurer.
 - No rewriting or fixing the papers. The pilot reports the mistakes and the reason.
-- No sign-in. Everyone who uses the screens sees everything.
+- One password, kept in the APP_PASSWORD environment variable, opens the screens. Nothing else is visible before that.
 - No messages to the person who supplied the papers.

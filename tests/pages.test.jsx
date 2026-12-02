@@ -6,6 +6,7 @@ import ClientPage from '../app/clients/[id]/page';
 import NewClientPage from '../app/clients/new/page';
 import RootLayout from '../app/layout';
 import NotFound from '../app/not-found';
+import LoginPage from '../app/login/page';
 import HomePage from '../app/page';
 import {
   addClientMealPlan,
@@ -26,10 +27,12 @@ describe('pages', () => {
       </RootLayout>,
     );
     expect(screen.getByText('Nutrablox')).toBeInTheDocument();
-    expect(screen.getByText(/This pilot has no sign-in/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Log out' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Clients' })).toBeInTheDocument();
     expect(screen.getByText('0 clients · 0 progress notes · 0 reports')).toBeInTheDocument();
     expect(screen.getByText(/No clients yet/)).toBeInTheDocument();
+    render(<LoginPage />);
+    expect(screen.getByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
     render(<NewClientPage />);
     expect(screen.getByRole('heading', { name: 'New client' })).toBeInTheDocument();
     render(<NotFound />);

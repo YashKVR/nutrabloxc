@@ -1,11 +1,11 @@
 # Nutrablox Consulting
 
-Portal for nutritionists to create clients and keep their information, progress, reports, and history.
+Private workspace for one nutritionist to keep client information, progress, reports, and history.
 
-There is no sign-in. Everyone who opens the app sees the same workspace. Records are stored in `data/store.json`. Uploaded report files and progress photos are stored in `data/files`.
+A password in `APP_PASSWORD` opens the workspace. Set it in `.env.local` locally, and in the Vercel project environment for a deploy. Records are stored in `data/store.json`. Uploaded report files and progress photos are stored in `data/files`.
 
 ## Scripts
 
 - `npm install` installs dependencies, the git pre-commit hook, and Playwright Chromium.
-- `npm run dev` starts the app at http://127.0.0.1:3847.
+- `npm run dev` starts the app at http://localhost:3847.
 - `npm run check` runs formatting, lint, types, unit tests, and end-to-end tests.

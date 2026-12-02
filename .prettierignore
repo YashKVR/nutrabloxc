@@ -9,3 +9,5 @@ docs/SPEC.md
 docs/TECH_STACK.md
 docs/CODE_STANDARDS.md
 docs/PROCESS.md
+.env
+.env.*

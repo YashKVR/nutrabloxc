@@ -7,17 +7,18 @@ export default defineConfig({
   fullyParallel: false,
   workers: 1,
   use: {
-    baseURL: 'http://127.0.0.1:3847',
+    baseURL: 'http://localhost:3847',
     browserName: 'chromium',
   },
   webServer: {
     command: 'npm run dev',
-    url: 'http://127.0.0.1:3847',
+    url: 'http://localhost:3847',
     reuseExistingServer: false,
     timeout: 120000,
     env: {
       DATA_FILE: 'data/e2e-store.json',
       FILES_DIR: 'data/e2e-files',
+      APP_PASSWORD: 'e2e-secret',
     },
   },
   globalSetup: './e2e/global-setup.js',

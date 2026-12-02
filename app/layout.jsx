@@ -19,7 +19,6 @@ export default function RootLayout({ children }) {
         </a>
         <SiteHeader />
         <main id="content" className="mx-auto grid max-w-5xl gap-6 px-4 py-8">
-          <p className="text-sm text-muted">Shared workspace. This pilot has no sign-in.</p>
           {children}
         </main>
       </body>

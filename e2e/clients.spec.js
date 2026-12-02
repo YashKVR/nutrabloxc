@@ -7,7 +7,16 @@ test.beforeAll(() => {
 });
 
 test('nutritionist keeps a client record, progress, and report', async ({ page }) => {
+  expect((await page.request.get('/api/clients')).status()).toBe(401);
+
   await page.goto('/');
+  await expect(page).toHaveURL(/\/login$/);
+  await page.getByLabel('Password').fill('nope');
+  await page.getByRole('button', { name: 'Unlock' }).click();
+  await expect(page.getByText('Wrong password.')).toBeVisible();
+
+  await page.getByLabel('Password').fill('e2e-secret');
+  await page.getByRole('button', { name: 'Unlock' }).click();
   await expect(page.getByRole('heading', { name: 'Clients' })).toBeVisible();
   await expect(
     page.getByText('No clients yet. Create the first record to start a history.'),

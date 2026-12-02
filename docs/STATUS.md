@@ -1,6 +1,6 @@
 # Status
 
-The pilot is a shared nutritionist workspace. Sign-in is not part of this pilot.
+This is a private workspace for one person. A password in `APP_PASSWORD` opens it.
 
 Built:
 
@@ -17,8 +17,11 @@ Records are stored in `data/store.json`. Uploaded files are stored in `data/file
 ## Run
 
 1. `npm install`
-2. `npm run dev`
-3. Open http://127.0.0.1:3847
+2. Copy `.env.example` to `.env.local` and set `APP_PASSWORD`
+3. `npm run dev`
+4. Open http://localhost:3847
+
+On Vercel, set `APP_PASSWORD` in the project environment variables. Client records are files on disk, so a Vercel server does not keep them after the instance stops.
 
 ## Check
 

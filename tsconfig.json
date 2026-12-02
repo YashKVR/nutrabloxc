@@ -26,6 +26,7 @@
     "components/**/*.js",
     "components/**/*.jsx",
     "lib/**/*.js",
+    "middleware.js",
     ".next/types/**/*.ts"
   ],
   "exclude": ["node_modules"]

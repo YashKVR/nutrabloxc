@@ -5,6 +5,7 @@ import { ClientDirectory } from '../components/client-directory';
 import { ClientForm } from '../components/client-form';
 import { Field } from '../components/field';
 import { ProgressChart } from '../components/progress-chart';
+import { LoginForm } from '../components/login-form';
 import { MealPlanForm } from '../components/meal-plan-form';
 import { ProgressForm } from '../components/progress-form';
 import { ProgressPhotoForm } from '../components/progress-photo-form';
@@ -286,5 +287,28 @@ describe('interface', () => {
     await user.type(screen.getByLabelText('Details'), 'Oats, dal, fruit');
     await user.click(screen.getByRole('button', { name: 'Add meal plan' }));
     expect(await screen.findByText('Meal plan saved.')).toBeInTheDocument();
+  });
+
+  it('unlocks with the right password and shows a wrong one', async () => {
+    const user = userEvent.setup();
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: false,
+      json: async () => ({ error: 'Wrong password.' }),
+    });
+    render(<LoginForm />);
+    await user.type(screen.getByLabelText('Password'), 'nope');
+    await user.click(screen.getByRole('button', { name: 'Unlock' }));
+    expect(await screen.findByText('Wrong password.')).toBeInTheDocument();
+
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ ok: true }),
+    });
+    await user.clear(screen.getByLabelText('Password'));
+    await user.type(screen.getByLabelText('Password'), 'secret');
+    await user.click(screen.getByRole('button', { name: 'Unlock' }));
+    expect(await screen.findByRole('button', { name: 'Unlock' })).toBeEnabled();
+    expect(globalThis.__nav.push).toHaveBeenCalledWith('/');
+    expect(globalThis.__nav.refresh).toHaveBeenCalled();
   });
 });
