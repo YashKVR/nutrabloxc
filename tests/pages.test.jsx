@@ -7,7 +7,13 @@ import NewClientPage from '../app/clients/new/page';
 import RootLayout from '../app/layout';
 import NotFound from '../app/not-found';
 import HomePage from '../app/page';
-import { addClientProgress, addClientReport, createClient } from '../lib/repository';
+import {
+  addClientMealPlan,
+  addClientPhoto,
+  addClientProgress,
+  addClientReport,
+  createClient,
+} from '../lib/repository';
 import { useTempDatabase } from './temp-db.js';
 
 describe('pages', () => {
@@ -58,10 +64,38 @@ describe('pages', () => {
     if (!down.ok) throw new Error('expected client');
     addClientProgress(down.client.id, { date: '2026-01-10', weightKg: '72.5', notes: 'Start' });
     addClientProgress(down.client.id, { date: '2026-02-10', weightKg: '70.4', notes: '' });
-    addClientReport(down.client.id, {
-      title: 'Week 4',
-      date: '2026-02-10',
-      summary: 'Protein target met',
+    addClientReport(
+      down.client.id,
+      {
+        title: 'Week 4',
+        date: '2026-02-10',
+        summary: 'Protein target met',
+      },
+      [
+        {
+          id: 'file-1',
+          name: 'labs.pdf',
+          type: 'application/pdf',
+          size: 12,
+          storedName: 'file-1-labs.pdf',
+        },
+      ],
+    );
+    addClientPhoto(
+      down.client.id,
+      { date: '2026-03-01', note: 'Front view' },
+      {
+        id: 'photo-1',
+        name: 'front.png',
+        type: 'image/png',
+        size: 10,
+        storedName: 'photo-1-front.png',
+      },
+    );
+    addClientMealPlan(down.client.id, {
+      title: 'March plan',
+      date: '2026-03-01',
+      details: 'Oats, dal, fruit',
     });
 
     const steady = createClient({ fullName: 'Dev Shah' });
@@ -82,6 +116,11 @@ describe('pages', () => {
     expect(screen.getByText('12 Apr 1990')).toBeInTheDocument();
     expect(screen.getByText('164 cm')).toBeInTheDocument();
     expect(screen.getByText('Protein target met')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'labs.pdf' })).toBeInTheDocument();
+    expect(screen.getByAltText('Progress photo from 1 Mar 2026')).toBeInTheDocument();
+    expect(screen.getByText('Front view')).toBeInTheDocument();
+    expect(screen.getByText('March plan')).toBeInTheDocument();
+    expect(screen.getByText('Oats, dal, fruit')).toBeInTheDocument();
     expect(screen.getByText('Client record created.')).toBeInTheDocument();
 
     cleanup();
@@ -100,6 +139,8 @@ describe('pages', () => {
     expect(screen.getByText('No weight yet')).toBeInTheDocument();
     expect(screen.getByText('No progress recorded yet.')).toBeInTheDocument();
     expect(screen.getByText('No reports yet.')).toBeInTheDocument();
+    expect(screen.getByText('No progress photos yet.')).toBeInTheDocument();
+    expect(screen.getByText('No meal plans yet.')).toBeInTheDocument();
 
     await expect(ClientPage({ params: Promise.resolve({ id: 'missing' }) })).rejects.toThrow(
       'NEXT_NOT_FOUND',

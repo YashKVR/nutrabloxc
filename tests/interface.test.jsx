@@ -5,7 +5,9 @@ import { ClientDirectory } from '../components/client-directory';
 import { ClientForm } from '../components/client-form';
 import { Field } from '../components/field';
 import { ProgressChart } from '../components/progress-chart';
+import { MealPlanForm } from '../components/meal-plan-form';
 import { ProgressForm } from '../components/progress-form';
+import { ProgressPhotoForm } from '../components/progress-photo-form';
 import { ReportForm } from '../components/report-form';
 import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
@@ -250,5 +252,39 @@ describe('interface', () => {
     await user.type(screen.getByLabelText('Summary'), 'Protein target met');
     await user.click(screen.getByRole('button', { name: 'Add report' }));
     expect(await screen.findByText('Report saved.')).toBeInTheDocument();
+    expect(screen.getByLabelText('Files')).toHaveAttribute('multiple');
+
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: false,
+      json: async () => ({ errors: { image: 'Choose one progress photo.' } }),
+    });
+    render(<ProgressPhotoForm clientId="client-1" />);
+    await user.click(screen.getByRole('button', { name: 'Add progress photo' }));
+    expect(await screen.findByText('Choose one progress photo.')).toBeInTheDocument();
+    expect(screen.getByLabelText('Progress photo')).not.toHaveAttribute('multiple');
+
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ photo: { id: 'ph1' } }),
+    });
+    await user.click(screen.getByRole('button', { name: 'Add progress photo' }));
+    expect(await screen.findByText('Progress photo saved.')).toBeInTheDocument();
+
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: false,
+      json: async () => ({ errors: { details: 'Write the meal plan.' } }),
+    });
+    render(<MealPlanForm clientId="client-1" />);
+    await user.click(screen.getByRole('button', { name: 'Add meal plan' }));
+    expect(await screen.findByText('Write the meal plan.')).toBeInTheDocument();
+
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ mealPlan: { id: 'm1' } }),
+    });
+    await user.type(screen.getByLabelText('Meal plan title'), 'March plan');
+    await user.type(screen.getByLabelText('Details'), 'Oats, dal, fruit');
+    await user.click(screen.getByRole('button', { name: 'Add meal plan' }));
+    expect(await screen.findByText('Meal plan saved.')).toBeInTheDocument();
   });
 });

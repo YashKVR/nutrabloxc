@@ -1,8 +1,10 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ClientForm } from '@/components/client-form';
+import { MealPlanForm } from '@/components/meal-plan-form';
 import { ProgressChart } from '@/components/progress-chart';
 import { ProgressForm } from '@/components/progress-form';
+import { ProgressPhotoForm } from '@/components/progress-photo-form';
 import { ReportForm } from '@/components/report-form';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -138,6 +140,33 @@ export default async function ClientPage({ params }) {
 
       <Card>
         <CardHeader>
+          <CardTitle>Progress photos</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {client.photos.length === 0 ? (
+            <p className="text-sm text-muted">No progress photos yet.</p>
+          ) : (
+            <ul className="grid gap-4 sm:grid-cols-2">
+              {client.photos.map((photo) => (
+                <li key={photo.id} className="grid gap-2">
+                  {/* eslint-disable-next-line @next/next/no-img-element -- progress photos are files stored by this app */}
+                  <img
+                    src={`/api/clients/${client.id}/files/${photo.image.id}`}
+                    alt={`Progress photo from ${formatDate(photo.date)}`}
+                    className="h-48 w-full rounded-md bg-accent object-cover"
+                  />
+                  <span className="text-sm text-ink">{formatDate(photo.date)}</span>
+                  {photo.note ? <span className="text-sm text-muted">{photo.note}</span> : null}
+                </li>
+              ))}
+            </ul>
+          )}
+          <ProgressPhotoForm clientId={client.id} />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
           <CardTitle>Reports</CardTitle>
         </CardHeader>
         <CardContent>
@@ -152,11 +181,49 @@ export default async function ClientPage({ params }) {
                     <span className="text-xs text-muted">{formatDate(report.date)}</span>
                   </span>
                   <p className="text-sm whitespace-pre-wrap text-ink">{report.summary}</p>
+                  {report.files.length > 0 ? (
+                    <ul className="flex flex-wrap gap-3 text-sm">
+                      {report.files.map((file) => (
+                        <li key={file.id}>
+                          <a
+                            className="text-primary"
+                            href={`/api/clients/${client.id}/files/${file.id}`}
+                          >
+                            {file.name}
+                          </a>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
                 </li>
               ))}
             </ul>
           )}
           <ReportForm clientId={client.id} />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Meal plans</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {client.mealPlans.length === 0 ? (
+            <p className="text-sm text-muted">No meal plans yet.</p>
+          ) : (
+            <ul className="grid gap-4">
+              {client.mealPlans.map((plan) => (
+                <li key={plan.id} className="grid gap-1 border-b border-line pb-4 last:border-0">
+                  <span className="flex flex-wrap items-baseline justify-between gap-2">
+                    <span className="font-medium">{plan.title}</span>
+                    <span className="text-xs text-muted">{formatDate(plan.date)}</span>
+                  </span>
+                  <p className="text-sm whitespace-pre-wrap text-ink">{plan.details}</p>
+                </li>
+              ))}
+            </ul>
+          )}
+          <MealPlanForm clientId={client.id} />
         </CardContent>
       </Card>
 

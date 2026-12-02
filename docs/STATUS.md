@@ -7,10 +7,12 @@ Built:
 - Create a client
 - Update client information
 - Record weight and notes over time
-- Add reports
+- Add reports, including more than one file on a report
+- Add one progress photo at a time and keep the earlier photos
+- Add meal plans and read earlier plans for that client
 - Read the history of a client record
 
-Records are stored in `data/store.json`.
+Records are stored in `data/store.json`. Uploaded files are stored in `data/files`.
 
 ## Run
 

@@ -2,7 +2,7 @@
 
 Portal for nutritionists to create clients and keep their information, progress, reports, and history.
 
-There is no sign-in. Everyone who opens the app sees the same workspace. Records are stored in `data/store.json`.
+There is no sign-in. Everyone who opens the app sees the same workspace. Records are stored in `data/store.json`. Uploaded report files and progress photos are stored in `data/files`.
 
 ## Scripts
 

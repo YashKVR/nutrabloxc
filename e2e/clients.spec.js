@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test';
 
 test.beforeAll(() => {
   fs.rmSync('data/e2e-store.json', { force: true });
+  fs.rmSync('data/e2e-files', { recursive: true, force: true });
 });
 
 test('nutritionist keeps a client record, progress, and report', async ({ page }) => {
@@ -35,23 +36,71 @@ test('nutritionist keeps a client record, progress, and report', async ({ page }
   await page.getByLabel('Weight (kg)').fill('72.5');
   await page.getByLabel('Progress date').fill('2026-01-10');
   await page.getByLabel('Progress notes').fill('Starting point');
-  await page.getByRole('button', { name: 'Add progress' }).click();
+  await page.getByRole('button', { name: 'Add progress', exact: true }).click();
   await expect(page.getByText('Progress recorded: 72.5 kg on 2026-01-10.')).toBeVisible();
   await expect(page.getByLabel('Weight (kg)')).toHaveValue('');
 
   await page.getByLabel('Weight (kg)').fill('70.4');
   await page.getByLabel('Progress date').fill('2026-02-10');
   await expect(page.getByLabel('Weight (kg)')).toHaveValue('70.4');
-  await page.getByRole('button', { name: 'Add progress' }).click();
+  await page.getByRole('button', { name: 'Add progress', exact: true }).click();
   await expect(page.getByText('Progress recorded: 70.4 kg on 2026-02-10.')).toBeVisible();
   await expect(page.getByText('Down 2.1 kg from the first record.')).toBeVisible();
+
+  const labs = test.info().outputPath('labs.txt');
+  const notes = test.info().outputPath('notes.txt');
+  const photo = test.info().outputPath('progress.png');
+  fs.writeFileSync(labs, 'lab results');
+  fs.writeFileSync(notes, 'session notes');
+  fs.writeFileSync(
+    photo,
+    Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+      'base64',
+    ),
+  );
 
   await page.getByLabel('Report title').fill('Week 4 review');
   await page.getByLabel('Report date').fill('2026-02-10');
   await page.getByLabel('Summary').fill('Protein target met most days.');
+  await expect(page.getByLabel('Report title')).toHaveValue('Week 4 review');
+  await page.getByLabel('Files').setInputFiles([labs, notes]);
   await page.getByRole('button', { name: 'Add report' }).click();
-  await expect(page.getByText('Report added: Week 4 review.')).toBeVisible();
+  await expect(page.getByText('Report added: Week 4 review with 2 files.')).toBeVisible();
   await expect(page.getByText('Protein target met most days.')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'labs.txt' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'notes.txt' })).toBeVisible();
+
+  await page.getByLabel('Photo date').fill('2026-03-01');
+  await page.getByLabel('Progress photo').setInputFiles(photo);
+  await page.getByLabel('Photo note').fill('Front view');
+  await page.getByRole('button', { name: 'Add progress photo' }).click();
+  await expect(page.getByText('Progress photo added for 2026-03-01.')).toBeVisible();
+  await expect(page.getByAltText('Progress photo from 1 Mar 2026')).toBeVisible();
+
+  await page.getByLabel('Photo date').fill('2026-04-01');
+  await page.getByLabel('Progress photo').setInputFiles(photo);
+  await page.getByRole('button', { name: 'Add progress photo' }).click();
+  await expect(page.getByText('Progress photo added for 2026-04-01.')).toBeVisible();
+  await expect(page.getByAltText('Progress photo from 1 Mar 2026')).toBeVisible();
+
+  await page.getByLabel('Meal plan title').fill('March plan');
+  await page.getByLabel('Meal plan date').fill('2026-03-01');
+  await page.getByLabel('Details').fill('Oats, dal, fruit');
+  await expect(page.getByLabel('Meal plan title')).toHaveValue('March plan');
+  await expect(page.getByLabel('Details')).toHaveValue('Oats, dal, fruit');
+  await page.getByRole('button', { name: 'Add meal plan' }).click();
+  await expect(page.getByText('Meal plan added: March plan.')).toBeVisible();
+  await expect(page.getByText('Oats, dal, fruit')).toBeVisible();
+
+  await page.getByLabel('Meal plan title').fill('April plan');
+  await page.getByLabel('Meal plan date').fill('2026-04-01');
+  await page.getByLabel('Details').fill('Eggs, rice, yogurt');
+  await expect(page.getByLabel('Meal plan title')).toHaveValue('April plan');
+  await page.getByRole('button', { name: 'Add meal plan' }).click();
+  await expect(page.getByText('Meal plan added: April plan.')).toBeVisible();
+  await expect(page.getByText('March plan', { exact: true })).toBeVisible();
+  await expect(page.getByText('Eggs, rice, yogurt')).toBeVisible();
 
   await page.goto('/');
   await expect(page.getByRole('link', { name: /Asha Mehta/ })).toBeVisible();

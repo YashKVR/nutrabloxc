@@ -7,4 +7,6 @@ playwright-report
 test-results
 blob-report
 data/*.json
+data/files
+data/e2e-files
 *.log

@@ -23,12 +23,10 @@ export function ReportForm({ clientId }) {
     setPending(true);
     setMessage('');
     const form = event.currentTarget;
-    const body = Object.fromEntries(new FormData(form).entries());
     try {
       const response = await fetch(`/api/clients/${clientId}/reports`, {
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(body),
+        body: new FormData(form),
       });
       const data = await response.json();
       if (!response.ok) {
@@ -80,6 +78,19 @@ export function ReportForm({ clientId }) {
             aria-describedby={errors.summary ? 'report-summary-error' : undefined}
           />
         </Field>
+        <Field label="Files" name="report-files" error={errors.files} className="md:col-span-2">
+          <Input
+            id="report-files"
+            name="files"
+            type="file"
+            multiple
+            aria-invalid={errors.files ? true : undefined}
+            aria-describedby={errors.files ? 'report-files-error' : undefined}
+          />
+        </Field>
+        <p className="text-sm text-muted md:col-span-2">
+          Attach one or more files, such as lab results or a PDF.
+        </p>
       </div>
       <div className="flex flex-wrap items-center gap-3">
         <Button type="submit" disabled={pending}>

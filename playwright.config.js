@@ -17,6 +17,7 @@ export default defineConfig({
     timeout: 120000,
     env: {
       DATA_FILE: 'data/e2e-store.json',
+      FILES_DIR: 'data/e2e-files',
     },
   },
   globalSetup: './e2e/global-setup.js',

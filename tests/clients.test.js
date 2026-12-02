@@ -1,12 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import {
+  addMealPlan,
   addProgress,
+  addProgressPhoto,
   addReport,
   applyClientUpdate,
   buildClient,
   buildWeightChart,
+  findClientFile,
   latestWeight,
   normalizeClient,
+  presentClient,
   searchClients,
   sortProgress,
   sortReports,
@@ -190,6 +194,7 @@ describe('client records', () => {
           title: 'A',
           date: '2026-02-01',
           summary: '',
+          files: [],
           createdAt: '2026-02-01T00:00:00.000Z',
         },
         {
@@ -197,6 +202,7 @@ describe('client records', () => {
           title: 'B',
           date: '2026-02-01',
           summary: '',
+          files: [],
           createdAt: '2026-02-02T00:00:00.000Z',
         },
       ]).map((report) => report.id),
@@ -301,5 +307,118 @@ describe('client records', () => {
     );
     expect(flat.points[0].y).toBe(flat.points[1].y);
     expect(flat.line).toContain(',');
+  });
+
+  it('keeps report files, progress photos, and meal plans', () => {
+    const original = client();
+    const image = {
+      id: 'img-1',
+      name: 'front.png',
+      type: 'image/png',
+      size: 4,
+      storedName: 'img-1-front.png',
+    };
+    const withFiles = addReport(
+      original,
+      { title: 'Labs', date: '2026-02-01', summary: 'In range' },
+      {
+        id: 'r1',
+        historyId: 'h1',
+        now,
+        files: [
+          image,
+          { id: 'pdf-1', name: 'labs.pdf', type: 'application/pdf', size: 8, storedName: 'pdf' },
+        ],
+      },
+    );
+    if (!withFiles.ok) throw new Error('expected report');
+    expect(withFiles.client.history.at(-1)?.message).toBe('Report added: Labs with 2 files.');
+
+    const oneFile = addReport(
+      original,
+      { title: 'Labs', date: '2026-02-01', summary: 'In range' },
+      { id: 'r1', historyId: 'h1', now, files: [image] },
+    );
+    if (!oneFile.ok) throw new Error('expected report');
+    expect(oneFile.client.history.at(-1)?.message).toBe('Report added: Labs with 1 file.');
+    expect(findClientFile(oneFile.client, 'img-1')?.name).toBe('front.png');
+    expect(findClientFile(oneFile.client, 'missing')).toBeNull();
+
+    expect(
+      addProgressPhoto(original, { date: '' }, { id: 'ph', historyId: 'h', now, image: null }).ok,
+    ).toBe(false);
+    expect(
+      addProgressPhoto(
+        original,
+        { date: '2026-03-01' },
+        { id: 'ph', historyId: 'h', now, image: { ...image, type: 'text/plain' } },
+      ).ok,
+    ).toBe(false);
+
+    const bare = client();
+    delete bare.photos;
+    const firstPhoto = addProgressPhoto(
+      bare,
+      { date: '2026-03-01', note: ' Front ' },
+      { id: 'ph1', historyId: 'h1', now: '2026-03-01T00:00:00.000Z', image },
+    );
+    if (!firstPhoto.ok) throw new Error('expected photo');
+    const secondPhoto = addProgressPhoto(
+      firstPhoto.client,
+      { date: '2026-04-01', note: '' },
+      {
+        id: 'ph2',
+        historyId: 'h2',
+        now: '2026-04-01T00:00:00.000Z',
+        image: { ...image, id: 'img-2' },
+      },
+    );
+    if (!secondPhoto.ok) throw new Error('expected photo');
+    expect(secondPhoto.client.photos.map((photo) => photo.id)).toEqual(['ph2', 'ph1']);
+    expect(secondPhoto.client.photos[1].note).toBe('Front');
+    expect(secondPhoto.client.history.at(-1)?.message).toBe('Progress photo added for 2026-04-01.');
+    expect(findClientFile(secondPhoto.client, 'img-2')?.id).toBe('img-2');
+
+    expect(
+      addMealPlan(original, { title: '', date: '', details: '' }, { id: 'm', historyId: 'h', now })
+        .ok,
+    ).toBe(false);
+    const noPlans = client();
+    delete noPlans.mealPlans;
+    const olderPlan = addMealPlan(
+      noPlans,
+      { title: 'March plan', date: '2026-03-01', details: ' Oats ' },
+      { id: 'm1', historyId: 'h1', now: '2026-03-01T00:00:00.000Z' },
+    );
+    if (!olderPlan.ok) throw new Error('expected meal plan');
+    const newerPlan = addMealPlan(
+      olderPlan.client,
+      { title: 'April plan', date: '2026-04-01', details: 'Dal' },
+      { id: 'm2', historyId: 'h2', now: '2026-04-01T00:00:00.000Z' },
+    );
+    if (!newerPlan.ok) throw new Error('expected meal plan');
+    expect(newerPlan.client.mealPlans.map((plan) => plan.id)).toEqual(['m2', 'm1']);
+    expect(newerPlan.client.mealPlans[1].details).toBe('Oats');
+    expect(newerPlan.client.history.at(-1)?.message).toBe('Meal plan added: April plan.');
+
+    const legacy = presentClient(
+      /** @type {import('../lib/clients.js').Client} */ ({
+        ...client(),
+        photos: undefined,
+        mealPlans: undefined,
+        reports: [
+          {
+            id: 'old',
+            title: 'Old',
+            date: '2026-01-01',
+            summary: 'Kept',
+            createdAt: now,
+          },
+        ],
+      }),
+    );
+    expect(legacy.photos).toEqual([]);
+    expect(legacy.mealPlans).toEqual([]);
+    expect(legacy.reports[0].files).toEqual([]);
   });
 });

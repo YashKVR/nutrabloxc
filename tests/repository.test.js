@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  addClientMealPlan,
+  addClientPhoto,
   addClientProgress,
   addClientReport,
   createClient,
@@ -7,7 +9,7 @@ import {
   listClients,
   updateClient,
 } from '../lib/repository.js';
-import { readDb } from '../lib/store.js';
+import { readDb, writeDb } from '../lib/store.js';
 import { useTempDatabase } from './temp-db.js';
 
 const input = {
@@ -80,5 +82,53 @@ describe('repository', () => {
       'progress',
       'report',
     ]);
+
+    expect(addClientPhoto('missing', { date: '2026-03-01' }, null)).toEqual({
+      ok: false,
+      error: 'Client not found.',
+    });
+    expect(addClientPhoto(id, { date: '' }, null).ok).toBe(false);
+    const photo = addClientPhoto(
+      id,
+      { date: '2026-03-01', note: 'Front' },
+      {
+        id: 'img-1',
+        name: 'front.png',
+        type: 'image/png',
+        size: 4,
+        storedName: 'img-1-front.png',
+      },
+    );
+    expect(photo.ok).toBe(true);
+    expect(getClient(id)?.photos[0].note).toBe('Front');
+
+    expect(
+      addClientMealPlan('missing', { title: 'March', date: '2026-03-01', details: 'Oats' }),
+    ).toEqual({ ok: false, error: 'Client not found.' });
+    expect(addClientMealPlan(id, { title: '', date: '', details: '' }).ok).toBe(false);
+    const plan = addClientMealPlan(id, {
+      title: 'March plan',
+      date: '2026-03-01',
+      details: 'Oats',
+    });
+    expect(plan.ok).toBe(true);
+    expect(getClient(id)?.mealPlans[0].title).toBe('March plan');
+
+    const db = readDb();
+    const stored = db.clients.find((item) => item.id === id);
+    if (!stored) throw new Error('expected stored client');
+    delete stored.photos;
+    delete stored.mealPlans;
+    stored.reports = stored.reports.map((report) => ({
+      id: report.id,
+      title: report.title,
+      date: report.date,
+      summary: report.summary,
+      createdAt: report.createdAt,
+    }));
+    writeDb(db);
+    expect(getClient(id)?.photos).toEqual([]);
+    expect(getClient(id)?.mealPlans).toEqual([]);
+    expect(getClient(id)?.reports[0].files).toEqual([]);
   });
 });
