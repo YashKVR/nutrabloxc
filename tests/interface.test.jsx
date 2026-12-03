@@ -287,6 +287,17 @@ describe('interface', () => {
       },
     ];
     render(<MealPlanForm clientId="client-1" foods={foods} />);
+    expect(screen.queryByLabelText('Breakfast food 1')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Find a food')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Show option 1 meal 1' }));
+    expect(screen.getByLabelText('Breakfast food 1')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Hide option 1 meal 1' }));
+    expect(screen.queryByLabelText('Breakfast food 1')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Hide option 1' }));
+    expect(screen.queryByLabelText('Option 1 meal 1 name')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Show option 1' }));
+    await user.click(screen.getByRole('button', { name: 'Show option 1 meal 1' }));
+
     await user.click(screen.getByRole('button', { name: 'Save diet' }));
     expect(await screen.findByText('Add at least one food.')).toBeInTheDocument();
 

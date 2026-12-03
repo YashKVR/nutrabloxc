@@ -95,9 +95,11 @@ test('nutritionist keeps a client record, progress, and report', async ({ page }
 
   await page.getByLabel('Meal plan title').fill('March plan');
   await page.getByLabel('Meal plan date').fill('2026-03-01');
+  await page.getByRole('button', { name: 'Show option 1 meal 1' }).click();
   await page.getByLabel('Breakfast food 1').selectOption('IN001');
   await expect(page.getByText(/Besan \(chickpea flour\) · 1 × 0\.25 cup · 89 kcal/)).toBeVisible();
   await page.getByRole('button', { name: 'Add option' }).click();
+  await page.getByRole('button', { name: 'Show option 2 meal 1' }).click();
   await page.getByLabel('Breakfast food 1').nth(1).selectOption('IN012');
   await page.getByRole('button', { name: 'Save diet' }).click();
   await expect(page.getByText('Meal plan added: March plan.')).toBeVisible();
@@ -114,6 +116,7 @@ test('nutritionist keeps a client record, progress, and report', async ({ page }
   await page.getByLabel('Meal plan title').fill('April plan');
   await page.getByLabel('Meal plan date').fill('2026-04-01');
   await page.getByLabel('Option 1 meal 2 name').fill('Lunch plate');
+  await page.getByRole('button', { name: 'Show option 1 meal 2' }).click();
   await page.getByLabel('Lunch plate food 1').selectOption('IN012');
   await page.getByLabel('Lunch plate quantity 1').fill('2');
   await expect(

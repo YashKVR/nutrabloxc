@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Field } from '@/components/field';
+import { SectionToggle } from '@/components/section-toggle';
 import { Spinner } from '@/components/spinner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -28,9 +29,12 @@ function createFood() {
   return { key: nextKey(), foodId: '', portions: '1' };
 }
 
-/** @param {string} name */
-function createMeal(name) {
-  return { key: nextKey(), name, foods: [createFood()] };
+/**
+ * @param {string} name
+ * @param {boolean} [open]
+ */
+function createMeal(name, open = false) {
+  return { key: nextKey(), name, open, foods: [createFood()] };
 }
 
 /** @param {number} number */
@@ -38,6 +42,7 @@ function createOption(number) {
   return {
     key: nextKey(),
     name: `Option ${number}`,
+    open: true,
     meals: DEFAULT_MEALS.map((name) => createMeal(name)),
   };
 }
@@ -75,20 +80,6 @@ function draftPayload(options) {
 }
 
 /**
- * @param {import('@/lib/food-math').Food[]} foods
- * @param {string} query
- * @param {string} selectedId
- */
-function visibleFoods(foods, query, selectedId) {
-  const needle = query.trim().toLowerCase();
-  return foods.filter((food) => {
-    if (food.id === selectedId) return true;
-    if (!needle) return true;
-    return `${food.name} ${food.localName} ${food.category}`.toLowerCase().includes(needle);
-  });
-}
-
-/**
  * @param {{ clientId: string, foods: import('@/lib/food-math').Food[] }} props
  */
 export function MealPlanForm({ clientId, foods }) {
@@ -98,7 +89,6 @@ export function MealPlanForm({ clientId, foods }) {
   const [failed, setFailed] = useState(false);
   const [pending, setPending] = useState(false);
   const [options, setOptions] = useState(() => [createOption(1)]);
-  const [queries, setQueries] = useState(/** @type {Record<string, string>} */ ({}));
   const today = new Date().toISOString().slice(0, 10);
 
   /** @param {string} optionKey @param {(option: ReturnType<typeof createOption>) => ReturnType<typeof createOption>} recipe */
@@ -138,7 +128,6 @@ export function MealPlanForm({ clientId, foods }) {
       }
       setErrors({});
       setOptions([createOption(1)]);
-      setQueries({});
       setFailed(false);
       setMessage('Meal plan saved.');
       form.reset();
@@ -189,19 +178,28 @@ export function MealPlanForm({ clientId, foods }) {
         return (
           <section key={option.key} className="grid gap-4 rounded-md border border-line p-4">
             <div className="flex flex-wrap items-end justify-between gap-3">
-              <Field label="Option" name={`${option.key}-name`} className="min-w-48 flex-1">
-                <Input
-                  id={`${option.key}-name`}
-                  aria-label={`Option ${optionIndex + 1} name`}
-                  value={option.name}
-                  onChange={(event) =>
-                    updateOption(option.key, (current) => ({
-                      ...current,
-                      name: event.target.value,
-                    }))
+              <div className="flex min-w-48 flex-1 items-end gap-2">
+                <SectionToggle
+                  open={option.open}
+                  label={`${option.open ? 'Hide' : 'Show'} option ${optionIndex + 1}`}
+                  onClick={() =>
+                    updateOption(option.key, (current) => ({ ...current, open: !current.open }))
                   }
                 />
-              </Field>
+                <Field label="Option" name={`${option.key}-name`} className="min-w-0 flex-1">
+                  <Input
+                    id={`${option.key}-name`}
+                    aria-label={`Option ${optionIndex + 1} name`}
+                    value={option.name}
+                    onChange={(event) =>
+                      updateOption(option.key, (current) => ({
+                        ...current,
+                        name: event.target.value,
+                      }))
+                    }
+                  />
+                </Field>
+              </div>
               {options.length > 1 ? (
                 <Button
                   type="button"
@@ -214,128 +212,181 @@ export function MealPlanForm({ clientId, foods }) {
                 </Button>
               ) : null}
             </div>
-            {option.meals.map((meal, mealIndex) => {
-              const rows = meal.foods.flatMap((row) => {
-                const food = foods.find((item) => item.id === row.foodId);
-                const portions = Number(row.portions);
-                if (!food || !Number.isFinite(portions) || portions <= 0 || portions > 20) {
-                  return [];
-                }
-                return [{ key: row.key, food: { ...food, ...scaleFood(food, portions) } }];
-              });
-              return (
-                <div key={meal.key} className="grid gap-3 border-t border-line pt-4">
-                  <div className="flex flex-wrap items-end justify-between gap-3">
-                    <Field label="Meal name" name={`${meal.key}-name`} className="min-w-48 flex-1">
-                      <Input
-                        id={`${meal.key}-name`}
-                        aria-label={`Option ${optionIndex + 1} meal ${mealIndex + 1} name`}
-                        value={meal.name}
-                        onChange={(event) =>
-                          updateOption(option.key, (current) => ({
-                            ...current,
-                            meals: current.meals.map((item) =>
-                              item.key === meal.key ? { ...item, name: event.target.value } : item,
-                            ),
-                          }))
-                        }
-                      />
-                    </Field>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={() =>
-                        updateOption(option.key, (current) => ({
-                          ...current,
-                          meals: current.meals.filter((item) => item.key !== meal.key),
-                        }))
-                      }
-                    >
-                      Remove meal
-                    </Button>
-                  </div>
-                  <Field label="Find a food" name={`${meal.key}-search`}>
-                    <Input
-                      id={`${meal.key}-search`}
-                      aria-label={`Option ${optionIndex + 1} meal ${mealIndex + 1} search`}
-                      value={queries[meal.key] ?? ''}
-                      placeholder="Besan, dal, rice"
-                      onChange={(event) =>
-                        setQueries((current) => ({ ...current, [meal.key]: event.target.value }))
-                      }
-                    />
-                  </Field>
-                  {meal.foods.map((row, foodIndex) => {
-                    const chosen = foods.find((item) => item.id === row.foodId);
-                    const preview = rows.find((item) => item.key === row.key);
-                    return (
-                      <div key={row.key} className="grid gap-2">
-                        <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_8rem_auto] md:items-end">
-                          <Field label="Food" name={`${row.key}-food`}>
-                            <select
-                              id={`${row.key}-food`}
-                              className={cn(controlClass)}
-                              aria-label={`${meal.name || 'Meal'} food ${foodIndex + 1}`}
-                              value={row.foodId}
-                              onChange={(event) =>
-                                updateOption(option.key, (current) => ({
-                                  ...current,
-                                  meals: current.meals.map((item) =>
-                                    item.key === meal.key
-                                      ? {
-                                          ...item,
-                                          foods: item.foods.map((food) =>
-                                            food.key === row.key
-                                              ? { ...food, foodId: event.target.value }
-                                              : food,
-                                          ),
-                                        }
-                                      : item,
-                                  ),
-                                }))
-                              }
-                            >
-                              <option value="">Choose a food</option>
-                              {visibleFoods(foods, queries[meal.key] ?? '', row.foodId).map(
-                                (food) => (
-                                  <option key={food.id} value={food.id}>
-                                    {food.name}
-                                    {food.portionSize && food.unit
-                                      ? ` — ${food.portionSize} ${food.unit}`
-                                      : ''}
-                                  </option>
+            {option.open
+              ? option.meals.map((meal, mealIndex) => {
+                  const rows = meal.foods.flatMap((row) => {
+                    const food = foods.find((item) => item.id === row.foodId);
+                    const portions = Number(row.portions);
+                    if (!food || !Number.isFinite(portions) || portions <= 0 || portions > 20) {
+                      return [];
+                    }
+                    return [{ key: row.key, food: { ...food, ...scaleFood(food, portions) } }];
+                  });
+                  return (
+                    <div key={meal.key} className="grid gap-3 border-t border-line pt-4">
+                      <div className="flex flex-wrap items-end justify-between gap-3">
+                        <div className="flex min-w-48 flex-1 items-end gap-2">
+                          <SectionToggle
+                            open={meal.open}
+                            label={`${meal.open ? 'Hide' : 'Show'} option ${optionIndex + 1} meal ${mealIndex + 1}`}
+                            onClick={() =>
+                              updateOption(option.key, (current) => ({
+                                ...current,
+                                meals: current.meals.map((item) =>
+                                  item.key === meal.key ? { ...item, open: !item.open } : item,
                                 ),
-                              )}
-                            </select>
-                          </Field>
-                          <Field label="Quantity" name={`${row.key}-quantity`}>
+                              }))
+                            }
+                          />
+                          <Field
+                            label="Meal name"
+                            name={`${meal.key}-name`}
+                            className="min-w-0 flex-1"
+                          >
                             <Input
-                              id={`${row.key}-quantity`}
-                              aria-label={`${meal.name || 'Meal'} quantity ${foodIndex + 1}`}
-                              type="number"
-                              min="0.25"
-                              max="20"
-                              step="0.25"
-                              value={row.portions}
+                              id={`${meal.key}-name`}
+                              aria-label={`Option ${optionIndex + 1} meal ${mealIndex + 1} name`}
+                              value={meal.name}
                               onChange={(event) =>
                                 updateOption(option.key, (current) => ({
                                   ...current,
                                   meals: current.meals.map((item) =>
                                     item.key === meal.key
-                                      ? {
-                                          ...item,
-                                          foods: item.foods.map((food) =>
-                                            food.key === row.key
-                                              ? { ...food, portions: event.target.value }
-                                              : food,
-                                          ),
-                                        }
+                                      ? { ...item, name: event.target.value }
                                       : item,
                                   ),
                                 }))
                               }
                             />
                           </Field>
+                        </div>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={() =>
+                            updateOption(option.key, (current) => ({
+                              ...current,
+                              meals: current.meals.filter((item) => item.key !== meal.key),
+                            }))
+                          }
+                        >
+                          Remove meal
+                        </Button>
+                      </div>
+                      {meal.open
+                        ? meal.foods.map((row, foodIndex) => {
+                            const chosen = foods.find((item) => item.id === row.foodId);
+                            const preview = rows.find((item) => item.key === row.key);
+                            return (
+                              <div key={row.key} className="grid gap-2">
+                                <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_8rem_auto] md:items-end">
+                                  <Field label="Food" name={`${row.key}-food`}>
+                                    <select
+                                      id={`${row.key}-food`}
+                                      className={cn(controlClass)}
+                                      aria-label={`${meal.name || 'Meal'} food ${foodIndex + 1}`}
+                                      value={row.foodId}
+                                      onChange={(event) =>
+                                        updateOption(option.key, (current) => ({
+                                          ...current,
+                                          meals: current.meals.map((item) =>
+                                            item.key === meal.key
+                                              ? {
+                                                  ...item,
+                                                  foods: item.foods.map((food) =>
+                                                    food.key === row.key
+                                                      ? { ...food, foodId: event.target.value }
+                                                      : food,
+                                                  ),
+                                                }
+                                              : item,
+                                          ),
+                                        }))
+                                      }
+                                    >
+                                      <option value="">Choose a food</option>
+                                      {foods.map((food) => (
+                                        <option key={food.id} value={food.id}>
+                                          {food.name}
+                                          {food.portionSize && food.unit
+                                            ? ` — ${food.portionSize} ${food.unit}`
+                                            : ''}
+                                        </option>
+                                      ))}
+                                    </select>
+                                  </Field>
+                                  <Field label="Quantity" name={`${row.key}-quantity`}>
+                                    <Input
+                                      id={`${row.key}-quantity`}
+                                      aria-label={`${meal.name || 'Meal'} quantity ${foodIndex + 1}`}
+                                      type="number"
+                                      min="0.25"
+                                      max="20"
+                                      step="0.25"
+                                      value={row.portions}
+                                      onChange={(event) =>
+                                        updateOption(option.key, (current) => ({
+                                          ...current,
+                                          meals: current.meals.map((item) =>
+                                            item.key === meal.key
+                                              ? {
+                                                  ...item,
+                                                  foods: item.foods.map((food) =>
+                                                    food.key === row.key
+                                                      ? { ...food, portions: event.target.value }
+                                                      : food,
+                                                  ),
+                                                }
+                                              : item,
+                                          ),
+                                        }))
+                                      }
+                                    />
+                                  </Field>
+                                  <Button
+                                    type="button"
+                                    variant="outline"
+                                    onClick={() =>
+                                      updateOption(option.key, (current) => ({
+                                        ...current,
+                                        meals: current.meals.map((item) =>
+                                          item.key === meal.key
+                                            ? {
+                                                ...item,
+                                                foods: item.foods.filter(
+                                                  (food) => food.key !== row.key,
+                                                ),
+                                              }
+                                            : item,
+                                        ),
+                                      }))
+                                    }
+                                  >
+                                    Remove food
+                                  </Button>
+                                </div>
+                                {chosen ? (
+                                  <p className="text-xs text-muted">
+                                    1 portion is {chosen.portionSize} {chosen.unit}
+                                  </p>
+                                ) : null}
+                                {preview ? (
+                                  <p className="text-sm text-ink">
+                                    {preview.food.name} · {quantityText(preview.food)} ·{' '}
+                                    {macroLabel(preview.food)}
+                                  </p>
+                                ) : null}
+                              </div>
+                            );
+                          })
+                        : null}
+                      {meal.open && rows.length > 0 ? (
+                        <p className="text-sm font-medium">
+                          Meal total · {macroLabel(mealTotals(rows.map((row) => row.food)))}
+                        </p>
+                      ) : null}
+                      {meal.open ? (
+                        <div className="flex flex-wrap gap-2">
                           <Button
                             type="button"
                             variant="outline"
@@ -344,75 +395,39 @@ export function MealPlanForm({ clientId, foods }) {
                                 ...current,
                                 meals: current.meals.map((item) =>
                                   item.key === meal.key
-                                    ? {
-                                        ...item,
-                                        foods: item.foods.filter((food) => food.key !== row.key),
-                                      }
+                                    ? { ...item, foods: [...item.foods, createFood()] }
                                     : item,
                                 ),
                               }))
                             }
                           >
-                            Remove food
+                            Add food
                           </Button>
                         </div>
-                        {chosen ? (
-                          <p className="text-xs text-muted">
-                            1 portion is {chosen.portionSize} {chosen.unit}
-                          </p>
-                        ) : null}
-                        {preview ? (
-                          <p className="text-sm text-ink">
-                            {preview.food.name} · {quantityText(preview.food)} ·{' '}
-                            {macroLabel(preview.food)}
-                          </p>
-                        ) : null}
-                      </div>
-                    );
-                  })}
-                  {rows.length > 0 ? (
-                    <p className="text-sm font-medium">
-                      Meal total · {macroLabel(mealTotals(rows.map((row) => row.food)))}
-                    </p>
-                  ) : null}
-                  <div className="flex flex-wrap gap-2">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={() =>
-                        updateOption(option.key, (current) => ({
-                          ...current,
-                          meals: current.meals.map((item) =>
-                            item.key === meal.key
-                              ? { ...item, foods: [...item.foods, createFood()] }
-                              : item,
-                          ),
-                        }))
-                      }
-                    >
-                      Add food
-                    </Button>
-                  </div>
-                </div>
-              );
-            })}
-            {optionFoods.length > 0 ? (
+                      ) : null}
+                    </div>
+                  );
+                })
+              : null}
+            {option.open && optionFoods.length > 0 ? (
               <p className="text-sm font-medium">
                 Option total · {macroLabel(mealTotals(optionFoods))}
               </p>
             ) : null}
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() =>
-                updateOption(option.key, (current) => ({
-                  ...current,
-                  meals: [...current.meals, createMeal('New meal')],
-                }))
-              }
-            >
-              Add meal
-            </Button>
+            {option.open ? (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() =>
+                  updateOption(option.key, (current) => ({
+                    ...current,
+                    meals: [...current.meals, createMeal('New meal', true)],
+                  }))
+                }
+              >
+                Add meal
+              </Button>
+            ) : null}
           </section>
         );
       })}

@@ -1,4 +1,5 @@
 import { cleanup, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('../app/globals.css', () => ({}));
@@ -125,6 +126,13 @@ describe('pages', () => {
     expect(screen.getByText('Front view')).toBeInTheDocument();
     expect(screen.getByText('March plan')).toBeInTheDocument();
     expect(screen.getByText('Oats, dal, fruit')).toBeInTheDocument();
+    expect(screen.getByText(/Besan \(chickpea flour\)/)).toBeInTheDocument();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Hide saved option 1' }));
+    expect(screen.queryByText(/Besan \(chickpea flour\)/)).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Show saved option 1' }));
+    await user.click(screen.getByRole('button', { name: 'Hide saved option 1 meal 1' }));
+    expect(screen.queryByText(/Besan \(chickpea flour\)/)).not.toBeInTheDocument();
     expect(screen.getByText('Client record created.')).toBeInTheDocument();
 
     cleanup();

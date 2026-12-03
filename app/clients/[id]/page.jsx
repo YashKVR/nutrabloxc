@@ -2,16 +2,15 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ClientForm } from '@/components/client-form';
 import { MealPlanForm } from '@/components/meal-plan-form';
+import { SavedMealPlan } from '@/components/saved-meal-plan';
 import { ProgressChart } from '@/components/progress-chart';
 import { ProgressForm } from '@/components/progress-form';
 import { ProgressPhotoForm } from '@/components/progress-photo-form';
 import { ReportForm } from '@/components/report-form';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { GoogleConnect, Notice } from '@/components/google-connect';
 import { latestWeight, sortProgress, weightChangeSummary } from '@/lib/clients';
-import { macroLabel, mealTotals, quantityText } from '@/lib/food-math';
 import { loadFoods } from '@/lib/foods';
 import { displayHeight, displayText, formatDate, formatWhen } from '@/lib/format';
 import { googleConnected, usesGoogle } from '@/lib/google-config';
@@ -234,42 +233,7 @@ export default async function ClientPage({ params }) {
           ) : (
             <ul className="grid gap-4">
               {client.mealPlans.map((plan) => (
-                <li key={plan.id} className="grid gap-3 border-b border-line pb-4 last:border-0">
-                  <span className="flex flex-wrap items-baseline justify-between gap-2">
-                    <span className="font-medium">{plan.title}</span>
-                    <span className="text-xs text-muted">{formatDate(plan.date)}</span>
-                  </span>
-                  {plan.details ? (
-                    <p className="text-sm whitespace-pre-wrap text-ink">{plan.details}</p>
-                  ) : null}
-                  {plan.options.map((option, optionIndex) => (
-                    <div key={`${plan.id}-option-${optionIndex}`} className="grid gap-2">
-                      <p className="text-sm font-medium text-primary">{option.name}</p>
-                      {option.meals.map((meal, mealIndex) => (
-                        <div key={`${plan.id}-${optionIndex}-${mealIndex}`} className="grid gap-1">
-                          <p className="text-sm font-medium">{meal.name}</p>
-                          <ul className="grid gap-1 text-sm">
-                            {meal.foods.map((food, foodIndex) => (
-                              <li key={`${plan.id}-${optionIndex}-${mealIndex}-${foodIndex}`}>
-                                {food.foodName} · {quantityText(food)} · {macroLabel(food)}
-                              </li>
-                            ))}
-                          </ul>
-                          <p className="text-sm text-muted">
-                            Meal total · {macroLabel(mealTotals(meal.foods))}
-                          </p>
-                        </div>
-                      ))}
-                      <p className="text-sm font-medium">
-                        Option total ·{' '}
-                        {macroLabel(mealTotals(option.meals.flatMap((meal) => meal.foods)))}
-                      </p>
-                    </div>
-                  ))}
-                  <Button asChild variant="outline" size="sm" className="w-fit">
-                    <a href={`/api/clients/${client.id}/meal-plans/${plan.id}/pdf`}>Download PDF</a>
-                  </Button>
-                </li>
+                <SavedMealPlan key={plan.id} clientId={client.id} plan={plan} />
               ))}
             </ul>
           )}
