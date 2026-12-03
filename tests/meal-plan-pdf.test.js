@@ -1,6 +1,23 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { mealPlanDocument, mealPlanPdf, pdfFilename } from '../lib/meal-plan-pdf.js';
+import { PDFDocument } from 'pdf-lib';
+import { mealPlanPages, mealPlanPdf, pdfFilename } from '../lib/meal-plan-pdf.js';
+
+/** @param {string} name @param {number} calories */
+function food(name, calories) {
+  return {
+    foodId: name,
+    foodName: name,
+    portionSize: '1',
+    unit: 'bowl',
+    portions: 1,
+    calories,
+    protein: 4,
+    carbs: 18,
+    fats: 2,
+    fibre: 3,
+  };
+}
 
 const plan = {
   id: 'plan-1',
@@ -57,24 +74,50 @@ const plan = {
 };
 
 describe('meal plan pdf', () => {
-  it('lists each option separately and downloads a pdf', async () => {
-    const blocks = mealPlanDocument(plan, 'Asha Mehta');
-    const text = blocks.map((block) => block.text).join('\n');
-    expect(text).toContain('March plan');
-    expect(text).toContain('Asha Mehta');
-    expect(text).toContain('1 Mar 2026');
-    expect(text).toContain('Keep variety across the week.');
-    expect(text).toContain('Besan (chickpea flour)');
-    expect(text).toContain('1 × 0.25 cup');
-    const totals = blocks.filter((block) => block.text.startsWith('Option total'));
-    expect(totals.map((block) => block.text)).toEqual([
-      'Option total  ·  89 kcal · 5.2 g protein · 13.3 g carbs · 1.5 g fat · 2.5 g fibre',
-      'Option total  ·  137.6 kcal · 7.2 g protein · 18.6 g carbs · 5 g fat · 2.9 g fibre',
-    ]);
+  it('puts one option on each page', async () => {
+    const sheets = mealPlanPages(plan, 'Asha Mehta');
+    expect(sheets).toHaveLength(2);
+    expect(sheets[0]).toMatchObject({
+      title: 'March plan',
+      clientName: 'Asha Mehta',
+      date: '1 Mar 2026',
+      details: 'Keep variety across the week.',
+      optionName: 'Option 1',
+    });
+    expect(sheets[0].meals[0].foods[0]).toMatchObject({
+      name: 'Besan (chickpea flour)',
+      quantity: '1 × 0.25 cup',
+    });
+    expect(sheets[0].optionTotal).toContain('89 kcal');
+    expect(sheets[0].optionTotal).not.toContain('137.6');
+    expect(sheets[1].optionName).toBe('Option 2');
+    expect(sheets[1].optionTotal).toContain('137.6 kcal');
     expect(pdfFilename('March plan')).toBe('march-plan.pdf');
     expect(pdfFilename('***')).toBe('meal-plan.pdf');
 
     const bytes = await mealPlanPdf(plan, 'Asha Mehta');
     expect(Buffer.from(bytes).subarray(0, 5).toString()).toBe('%PDF-');
+    const document = await PDFDocument.load(bytes);
+    expect(document.getPageCount()).toBe(2);
+  });
+
+  it('continues a long option onto another page instead of sharing it', async () => {
+    const longPlan = {
+      ...plan,
+      details: '',
+      options: [
+        {
+          name: 'Option 1',
+          meals: Array.from({ length: 8 }, (_, index) => ({
+            name: `Meal ${index + 1}`,
+            foods: [food('Steamed vegetable khichdi with spinach', 180), food('Curd', 60)],
+          })),
+        },
+      ],
+    };
+    const bytes = await mealPlanPdf(longPlan, 'Asha Mehta');
+    const document = await PDFDocument.load(bytes);
+    expect(document.getPageCount()).toBeGreaterThan(1);
+    expect(mealPlanPages(longPlan, 'Asha Mehta')).toHaveLength(1);
   });
 });
