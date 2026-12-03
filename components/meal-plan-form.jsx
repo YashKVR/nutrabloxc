@@ -48,6 +48,30 @@ function createOption(number) {
 }
 
 /**
+ * @param {import('@/lib/clients').MealPlan} plan
+ */
+function optionsFromPlan(plan) {
+  return plan.options.map((option, optionIndex) => ({
+    key: nextKey(),
+    name: option.name || `Option ${optionIndex + 1}`,
+    open: optionIndex === 0,
+    meals: option.meals.map((meal, mealIndex) => ({
+      key: nextKey(),
+      name: meal.name,
+      open: optionIndex === 0 && mealIndex === 0,
+      foods:
+        meal.foods.length > 0
+          ? meal.foods.map((food) => ({
+              key: nextKey(),
+              foodId: food.foodId,
+              portions: String(food.portions),
+            }))
+          : [createFood()],
+    })),
+  }));
+}
+
+/**
  * @param {Array<{ name: string, meals: Array<{ name: string, foods: Array<{ foodId: string, portions: string }> }> }>} options
  */
 function draftPayload(options) {
@@ -80,16 +104,25 @@ function draftPayload(options) {
 }
 
 /**
- * @param {{ clientId: string, foods: import('@/lib/food-math').Food[] }} props
+ * @param {{
+ *   clientId: string,
+ *   foods: import('@/lib/food-math').Food[],
+ *   plan?: import('@/lib/clients').MealPlan,
+ *   onCancel?: () => void,
+ *   onSaved?: () => void,
+ * }} props
  */
-export function MealPlanForm({ clientId, foods }) {
+export function MealPlanForm({ clientId, foods, plan, onCancel, onSaved }) {
   const router = useRouter();
+  const editing = Boolean(plan);
   const [errors, setErrors] = useState(/** @type {Record<string, string>} */ ({}));
   const [message, setMessage] = useState('');
   const [failed, setFailed] = useState(false);
   const [pending, setPending] = useState(false);
-  const [options, setOptions] = useState(() => [createOption(1)]);
-  const today = new Date().toISOString().slice(0, 10);
+  const [title, setTitle] = useState(plan?.title ?? '');
+  const [date, setDate] = useState(plan?.date ?? new Date().toISOString().slice(0, 10));
+  const [details, setDetails] = useState(plan?.details ?? '');
+  const [options, setOptions] = useState(() => (plan ? optionsFromPlan(plan) : [createOption(1)]));
 
   /** @param {string} optionKey @param {(option: ReturnType<typeof createOption>) => ReturnType<typeof createOption>} recipe */
   function updateOption(optionKey, recipe) {
@@ -111,13 +144,14 @@ export function MealPlanForm({ clientId, foods }) {
     setPending(true);
     setMessage('');
     setFailed(false);
-    const form = event.currentTarget;
-    const body = Object.fromEntries(new FormData(form).entries());
+    const url = editing
+      ? `/api/clients/${clientId}/meal-plans/${plan?.id}`
+      : `/api/clients/${clientId}/meal-plans`;
     try {
-      const response = await fetch(`/api/clients/${clientId}/meal-plans`, {
-        method: 'POST',
+      const response = await fetch(url, {
+        method: editing ? 'PATCH' : 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ ...body, options: draft.payload }),
+        body: JSON.stringify({ title, date, details, options: draft.payload }),
       });
       const data = await readJson(response);
       if (!response.ok) {
@@ -127,10 +161,15 @@ export function MealPlanForm({ clientId, foods }) {
         return;
       }
       setErrors({});
-      setOptions([createOption(1)]);
       setFailed(false);
-      setMessage('Meal plan saved.');
-      form.reset();
+      setMessage(editing ? 'Meal plan updated.' : 'Meal plan saved.');
+      if (!editing) {
+        setTitle('');
+        setDate(new Date().toISOString().slice(0, 10));
+        setDetails('');
+        setOptions([createOption(1)]);
+      }
+      onSaved?.();
       router.refresh();
     } catch {
       setFailed(true);
@@ -140,30 +179,43 @@ export function MealPlanForm({ clientId, foods }) {
     }
   }
 
+  const titleId = editing ? `edit-meal-title-${plan?.id}` : 'meal-title';
+  const dateId = editing ? `edit-meal-date-${plan?.id}` : 'meal-date';
+  const noteId = editing ? `edit-meal-note-${plan?.id}` : 'meal-note';
+
   return (
     <form onSubmit={onSubmit} className="grid gap-4">
-      <h3 className="text-base font-medium">Add a meal plan</h3>
+      <h3 className="text-base font-medium">{editing ? 'Edit meal plan' : 'Add a meal plan'}</h3>
       <div className="grid gap-4 md:grid-cols-2">
-        <Field label="Meal plan title" name="meal-title" error={errors.title}>
+        <Field label="Meal plan title" name={titleId} error={errors.title}>
           <Input
-            id="meal-title"
+            id={titleId}
             name="title"
+            value={title}
+            onChange={(event) => setTitle(event.target.value)}
             aria-invalid={errors.title ? true : undefined}
-            aria-describedby={errors.title ? 'meal-title-error' : undefined}
+            aria-describedby={errors.title ? `${titleId}-error` : undefined}
           />
         </Field>
-        <Field label="Meal plan date" name="meal-date" error={errors.date}>
+        <Field label="Meal plan date" name={dateId} error={errors.date}>
           <Input
-            id="meal-date"
+            id={dateId}
             name="date"
             type="date"
-            defaultValue={today}
+            value={date}
+            onChange={(event) => setDate(event.target.value)}
             aria-invalid={errors.date ? true : undefined}
-            aria-describedby={errors.date ? 'meal-date-error' : undefined}
+            aria-describedby={errors.date ? `${dateId}-error` : undefined}
           />
         </Field>
-        <Field label="Note" name="meal-note" error={errors.details} className="md:col-span-2">
-          <Textarea id="meal-note" name="details" placeholder="Optional note" />
+        <Field label="Note" name={noteId} error={errors.details} className="md:col-span-2">
+          <Textarea
+            id={noteId}
+            name="details"
+            value={details}
+            onChange={(event) => setDetails(event.target.value)}
+            placeholder="Optional note"
+          />
         </Field>
       </div>
       {options.map((option, optionIndex) => {
@@ -443,8 +495,13 @@ export function MealPlanForm({ clientId, foods }) {
       <div className="flex flex-wrap items-center gap-3">
         <Button type="submit" disabled={pending}>
           {pending ? <Spinner /> : null}
-          {pending ? 'Saving...' : 'Save diet'}
+          {pending ? 'Saving...' : editing ? 'Save changes' : 'Save diet'}
         </Button>
+        {editing && onCancel ? (
+          <Button type="button" variant="outline" disabled={pending} onClick={onCancel}>
+            Cancel
+          </Button>
+        ) : null}
         {message ? (
           <p role={failed ? 'alert' : 'status'} className="text-sm text-muted">
             {message}

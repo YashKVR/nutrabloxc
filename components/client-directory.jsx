@@ -30,7 +30,7 @@ export function ClientDirectory({ clients }) {
           id="client-search"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
-          placeholder="Name, goal, email, allergy"
+          placeholder="Name or phone number"
         />
       </div>
       {visible.length === 0 ? (
@@ -53,6 +53,10 @@ export function ClientDirectory({ clients }) {
                   </span>
                   <span className="text-sm text-ink">{client.goal || 'No goal recorded yet.'}</span>
                   <span className="flex flex-wrap items-center gap-2 text-xs text-muted">
+                    <Badge variant={client.status === 'inactive' ? 'alert' : 'default'}>
+                      {client.status === 'inactive' ? 'Inactive' : 'Active'}
+                    </Badge>
+                    {client.phone ? <span>{client.phone}</span> : null}
                     {client.allergies ? <Badge variant="alert">{client.allergies}</Badge> : null}
                     <span>Updated {formatWhen(client.updatedAt)}</span>
                   </span>

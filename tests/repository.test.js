@@ -7,7 +7,10 @@ import {
   createClient,
   getClient,
   listClients,
+  removeClient,
   updateClient,
+  updateClientMealPlan,
+  updateClientStatus,
 } from '../lib/repository.js';
 import { readDb, writeDb } from '../lib/store.js';
 import { useTempDatabase } from './temp-db.js';
@@ -120,12 +123,53 @@ describe('repository', () => {
     });
     expect(plan.ok).toBe(true);
     expect((await getClient(id))?.mealPlans[0].title).toBe('March plan');
+    if (!plan.ok) throw new Error('expected plan');
+    const revised = await updateClientMealPlan(id, plan.mealPlan.id, {
+      title: 'March plan revised',
+      date: '2026-03-02',
+      items: [breakfast],
+    });
+    expect(revised.ok).toBe(true);
+    expect((await getClient(id))?.mealPlans[0].title).toBe('March plan revised');
+    expect(
+      await updateClientMealPlan(id, 'missing', {
+        title: 'Nope',
+        date: '2026-03-02',
+        items: [breakfast],
+      }),
+    ).toEqual({
+      ok: false,
+      error: 'Meal plan not found.',
+    });
 
+    const inactive = await updateClientStatus(id, 'inactive');
+    expect(inactive.ok && inactive.changed).toBe(true);
+    expect((await getClient(id))?.status).toBe('inactive');
+    const activePeer = await createClient({ fullName: 'Active Peer' });
+    if (!activePeer.ok) throw new Error('expected peer');
+    expect((await listClients()).map((client) => client.fullName)[0]).toBe('Active Peer');
+
+    const removed = await removeClient(id);
+    expect(removed.ok).toBe(true);
+    expect(await getClient(id)).toBeNull();
+    expect((await listClients()).map((client) => client.id)).not.toContain(id);
+    expect(readDb().clients.find((client) => client.id === id)?.deletedAt).toBeTruthy();
+    expect(await removeClient(id)).toEqual({ ok: false, error: 'Client not found.' });
+
+    const remaining = await createClient({ fullName: 'Legacy Shape' });
+    if (!remaining.ok) throw new Error('expected client');
+    await addClientReport(remaining.client.id, {
+      title: 'Week 1',
+      date: '2026-01-10',
+      summary: 'Ok',
+    });
     const db = readDb();
-    const stored = db.clients.find((item) => item.id === id);
+    const stored = db.clients.find((item) => item.id === remaining.client.id);
     if (!stored) throw new Error('expected stored client');
     delete stored.photos;
     delete stored.mealPlans;
+    delete stored.status;
+    delete stored.deletedAt;
     stored.reports = stored.reports.map((entry) => ({
       id: entry.id,
       title: entry.title,
@@ -134,8 +178,9 @@ describe('repository', () => {
       createdAt: entry.createdAt,
     }));
     writeDb(db);
-    expect((await getClient(id))?.photos).toEqual([]);
-    expect((await getClient(id))?.mealPlans).toEqual([]);
-    expect((await getClient(id))?.reports[0].files).toEqual([]);
+    expect((await getClient(remaining.client.id))?.photos).toEqual([]);
+    expect((await getClient(remaining.client.id))?.mealPlans).toEqual([]);
+    expect((await getClient(remaining.client.id))?.status).toBe('active');
+    expect((await getClient(remaining.client.id))?.reports[0].files).toEqual([]);
   });
 });

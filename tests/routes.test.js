@@ -1,9 +1,14 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { GET as listClients, POST as createClient } from '../app/api/clients/route.js';
-import { GET as getClient, PATCH as updateClient } from '../app/api/clients/[id]/route.js';
+import {
+  DELETE as deleteClient,
+  GET as getClient,
+  PATCH as updateClient,
+} from '../app/api/clients/[id]/route.js';
 import { GET as getFile } from '../app/api/clients/[id]/files/[fileId]/route.js';
 import { POST as addMealPlan } from '../app/api/clients/[id]/meal-plans/route.js';
+import { PATCH as patchMealPlan } from '../app/api/clients/[id]/meal-plans/[planId]/route.js';
 import { GET as getMealPlanPdf } from '../app/api/clients/[id]/meal-plans/[planId]/pdf/route.js';
 import { POST as addPhoto } from '../app/api/clients/[id]/photos/route.js';
 import { POST as addProgress } from '../app/api/clients/[id]/progress/route.js';
@@ -347,6 +352,20 @@ describe('client routes', () => {
     const savedPlan = await plan.json();
     expect(savedPlan.mealPlan.title).toBe('March plan');
     expect(savedPlan.mealPlan.options[0].meals[0].foods[0].foodName).toBe('Besan (chickpea flour)');
+    const edited = await patchMealPlan(
+      request(
+        `http://localhost/api/clients/${client.id}/meal-plans/${savedPlan.mealPlan.id}`,
+        'PATCH',
+        {
+          title: 'March plan revised',
+          date: '2026-03-02',
+          items: [{ meal: 'Breakfast', foodId: 'IN001', portions: 2 }],
+        },
+      ),
+      { params: Promise.resolve({ id: client.id, planId: savedPlan.mealPlan.id }) },
+    );
+    expect(edited.status).toBe(200);
+    expect((await edited.json()).mealPlan.options[0].meals[0].foods[0].calories).toBe(178);
     const pdf = await getMealPlanPdf(
       request(
         `http://localhost/api/clients/${client.id}/meal-plans/${savedPlan.mealPlan.id}/pdf`,
@@ -356,7 +375,7 @@ describe('client routes', () => {
     );
     expect(pdf.status).toBe(200);
     expect(pdf.headers.get('content-type')).toBe('application/pdf');
-    expect(pdf.headers.get('content-disposition')).toContain('march-plan.pdf');
+    expect(pdf.headers.get('content-disposition')).toContain('march-plan-revised.pdf');
     expect(
       Buffer.from(await pdf.arrayBuffer())
         .subarray(0, 5)
@@ -369,6 +388,38 @@ describe('client routes', () => {
           {
             params: Promise.resolve({ id: 'missing', planId: 'nope' }),
           },
+        )
+      ).status,
+    ).toBe(404);
+    expect(
+      (
+        await updateClient(
+          request(`http://localhost/api/clients/${client.id}`, 'PATCH', { status: 'inactive' }),
+          context(client.id),
+        )
+      ).status,
+    ).toBe(200);
+    expect(
+      (
+        await updateClient(
+          request(`http://localhost/api/clients/${client.id}`, 'PATCH', { status: 'paused' }),
+          context(client.id),
+        )
+      ).status,
+    ).toBe(400);
+    expect(
+      (
+        await deleteClient(
+          request(`http://localhost/api/clients/${client.id}`, 'DELETE'),
+          context(client.id),
+        )
+      ).status,
+    ).toBe(200);
+    expect(
+      (
+        await getClient(
+          request(`http://localhost/api/clients/${client.id}`, 'GET'),
+          context(client.id),
         )
       ).status,
     ).toBe(404);

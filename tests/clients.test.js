@@ -13,9 +13,13 @@ import {
   normalizeClient,
   presentClient,
   searchClients,
+  setClientStatus,
+  softDeleteClient,
+  sortClients,
   sortProgress,
   sortReports,
   summarizeClients,
+  updateMealPlan,
   weightChange,
   weightChangeSummary,
 } from '../lib/clients.js';
@@ -267,12 +271,21 @@ describe('client records', () => {
 
     const people = [
       client(),
-      client({ id: 'client-2', fullName: 'Dev Shah', allergies: '', goal: '' }),
+      client({ id: 'client-2', fullName: 'Dev Shah', phone: '555-0199', allergies: '', goal: '' }),
     ];
     expect(summarizeClients(people)).toEqual({ clientCount: 2, progressCount: 0, reportCount: 0 });
     expect(searchClients(people, '  ')).toHaveLength(2);
-    expect(searchClients(people, 'PEANUTS')).toHaveLength(1);
+    expect(searchClients(people, 'asha')).toHaveLength(1);
+    expect(searchClients(people, '555-0100')).toHaveLength(1);
+    expect(searchClients(people, '5550100')).toHaveLength(1);
+    expect(searchClients(people, 'PEANUTS')).toHaveLength(0);
     expect(searchClients(people, 'nobody')).toHaveLength(0);
+    const ordered = sortClients([
+      client({ id: 'inactive-1', status: 'inactive', updatedAt: '2026-03-02T00:00:00.000Z' }),
+      client({ id: 'active-old', status: 'active', updatedAt: '2026-03-01T00:00:00.000Z' }),
+      client({ id: 'active-new', status: 'active', updatedAt: '2026-03-03T00:00:00.000Z' }),
+    ]);
+    expect(ordered.map((item) => item.id)).toEqual(['active-new', 'active-old', 'inactive-1']);
   });
 
   it('builds an empty, single-point, and flat weight chart', () => {
@@ -503,6 +516,60 @@ describe('client records', () => {
     expect(legacyPlan.mealPlans[0].options[0].meals[0].name).toBe('Dinner');
     expect(legacyPlan.mealPlans[0].options[0].meals[0].foods[0].foodName).toBe(
       'Besan (chickpea flour)',
+    );
+
+    const edited = updateMealPlan(
+      choices.client,
+      choices.mealPlan.id,
+      {
+        title: 'Choices revised',
+        date: '2026-05-02',
+        options: [
+          {
+            name: 'Home',
+            meals: [{ name: 'Breakfast', foods: [{ foodId: 'IN001', portions: 2 }] }],
+          },
+        ],
+      },
+      { historyId: 'h-edit', now: '2026-05-02T00:00:00.000Z' },
+      foods,
+    );
+    if (!edited.ok) throw new Error('expected edit');
+    expect(edited.mealPlan.title).toBe('Choices revised');
+    expect(edited.mealPlan.options[0].meals[0].foods[0].calories).toBe(178);
+    expect(edited.client.history.at(-1)?.message).toBe('Meal plan updated: Choices revised.');
+    expect(
+      updateMealPlan(
+        choices.client,
+        'missing',
+        { title: 'Nope', date: '2026-05-02', options: [] },
+        { historyId: 'h-miss', now },
+        foods,
+      ),
+    ).toEqual({ ok: false, error: 'Meal plan not found.' });
+
+    const inactive = setClientStatus(client(), 'inactive', { historyId: 's1', now });
+    expect(inactive.ok && inactive.changed).toBe(true);
+    if (!inactive.ok) throw new Error('expected status');
+    expect(inactive.client.status).toBe('inactive');
+    const sameStatus = setClientStatus(inactive.client, 'inactive', { historyId: 's2', now });
+    expect(sameStatus.ok && sameStatus.changed).toBe(false);
+    expect(
+      setClientStatus(client(), /** @type {any} */ ('paused'), { historyId: 's3', now }),
+    ).toEqual({
+      ok: false,
+      error: 'Status must be active or inactive.',
+    });
+    const removed = softDeleteClient(inactive.client, { historyId: 'r1', now });
+    expect(removed.ok).toBe(true);
+    if (!removed.ok) throw new Error('expected remove');
+    expect(removed.client.deletedAt).toBe(now);
+    expect(softDeleteClient(removed.client, { historyId: 'r2', now })).toEqual({
+      ok: false,
+      error: 'Client already removed.',
+    });
+    expect(presentClient({ ...client(), status: undefined, deletedAt: undefined }).status).toBe(
+      'active',
     );
 
     const legacy = presentClient(

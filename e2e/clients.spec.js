@@ -127,10 +127,29 @@ test('nutritionist keeps a client record, progress, and report', async ({ page }
   await expect(page.getByText('March plan', { exact: true })).toBeVisible();
   await expect(page.getByText('Lunch plate')).toBeVisible();
 
+  await page.getByRole('button', { name: 'Edit' }).first().click();
+  const editPlan = page.getByRole('heading', { name: 'Edit meal plan' }).locator('..');
+  await editPlan.getByLabel('Meal plan title').fill('April plan revised');
+  await editPlan.getByRole('button', { name: 'Save changes' }).click();
+  await expect(page.getByText('Meal plan updated: April plan revised.')).toBeVisible();
+  await expect(page.getByText('April plan revised', { exact: true })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Mark inactive' }).click();
+  await expect(page.getByText('Client marked inactive.')).toBeVisible();
+  await expect(page.getByText('Inactive').first()).toBeVisible();
+
   await page.goto('/');
   await expect(page.getByRole('link', { name: /Asha Mehta/ })).toBeVisible();
-  await page.getByLabel('Search clients').fill('peanuts');
+  await page.getByLabel('Search clients').fill('555-0100');
   await expect(page.getByRole('link', { name: /Asha Mehta/ })).toBeVisible();
   await page.getByLabel('Search clients').fill('nobody-xyz');
   await expect(page.getByText('No clients match that search.')).toBeVisible();
+
+  await page.getByLabel('Search clients').fill('Asha');
+  await page.getByRole('link', { name: /Asha Mehta/ }).click();
+  await page.getByRole('button', { name: 'Remove client' }).click();
+  await expect(page.getByRole('heading', { name: 'Clients' })).toBeVisible();
+  await expect(
+    page.getByText('No clients yet. Create the first record to start a history.'),
+  ).toBeVisible();
 });

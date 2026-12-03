@@ -1,15 +1,21 @@
 'use client';
 
 import { useState } from 'react';
+import { MealPlanForm } from '@/components/meal-plan-form';
 import { SectionToggle } from '@/components/section-toggle';
 import { Button } from '@/components/ui/button';
 import { macroLabel, mealTotals, quantityText } from '@/lib/food-math';
 import { formatDate } from '@/lib/format';
 
 /**
- * @param {{ clientId: string, plan: import('@/lib/clients').MealPlan }} props
+ * @param {{
+ *   clientId: string,
+ *   plan: import('@/lib/clients').MealPlan,
+ *   foods: import('@/lib/food-math').Food[],
+ * }} props
  */
-export function SavedMealPlan({ clientId, plan }) {
+export function SavedMealPlan({ clientId, plan, foods }) {
+  const [editing, setEditing] = useState(false);
   const [optionsOpen, setOptionsOpen] = useState(() => plan.options.map(() => true));
   const [mealsOpen, setMealsOpen] = useState(() =>
     plan.options.map((option) => option.meals.map(() => true)),
@@ -33,6 +39,20 @@ export function SavedMealPlan({ clientId, plan }) {
           ? meals.map((open, position) => (position === mealIndex ? !open : open))
           : meals,
       ),
+    );
+  }
+
+  if (editing) {
+    return (
+      <li className="grid gap-3 border-b border-line pb-4 last:border-0">
+        <MealPlanForm
+          clientId={clientId}
+          foods={foods}
+          plan={plan}
+          onCancel={() => setEditing(false)}
+          onSaved={() => setEditing(false)}
+        />
+      </li>
     );
   }
 
@@ -88,9 +108,14 @@ export function SavedMealPlan({ clientId, plan }) {
           ) : null}
         </div>
       ))}
-      <Button asChild variant="outline" size="sm" className="w-fit">
-        <a href={`/api/clients/${clientId}/meal-plans/${plan.id}/pdf`}>Download PDF</a>
-      </Button>
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" variant="outline" size="sm" onClick={() => setEditing(true)}>
+          Edit
+        </Button>
+        <Button asChild variant="outline" size="sm">
+          <a href={`/api/clients/${clientId}/meal-plans/${plan.id}/pdf`}>Download PDF</a>
+        </Button>
+      </div>
     </li>
   );
 }

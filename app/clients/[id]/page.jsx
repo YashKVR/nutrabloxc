@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { ClientActions } from '@/components/client-actions';
 import { ClientForm } from '@/components/client-form';
 import { MealPlanForm } from '@/components/meal-plan-form';
 import { SavedMealPlan } from '@/components/saved-meal-plan';
@@ -75,11 +76,17 @@ export default async function ClientPage({ params }) {
             {change ? <p className="text-sm text-muted">{change}</p> : null}
           </div>
         </div>
-        {client.allergies ? (
-          <Badge variant="alert" className="w-fit">
-            Allergies: {client.allergies}
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge variant={client.status === 'inactive' ? 'alert' : 'default'}>
+            {client.status === 'inactive' ? 'Inactive' : 'Active'}
           </Badge>
-        ) : null}
+          {client.allergies ? (
+            <Badge variant="alert" className="w-fit">
+              Allergies: {client.allergies}
+            </Badge>
+          ) : null}
+        </div>
+        <ClientActions clientId={client.id} status={client.status} />
       </div>
 
       <Card>
@@ -233,7 +240,7 @@ export default async function ClientPage({ params }) {
           ) : (
             <ul className="grid gap-4">
               {client.mealPlans.map((plan) => (
-                <SavedMealPlan key={plan.id} clientId={client.id} plan={plan} />
+                <SavedMealPlan key={plan.id} clientId={client.id} plan={plan} foods={foods} />
               ))}
             </ul>
           )}

@@ -30,6 +30,8 @@ function sampleClient(overrides = {}) {
     dietaryPreferences: 'Vegetarian',
     allergies: 'Peanuts',
     notes: 'Morning training',
+    status: 'active',
+    deletedAt: null,
     createdAt: '2026-01-01T00:00:00.000Z',
     updatedAt: '2026-02-02T03:04:00.000Z',
     progress: [
@@ -42,6 +44,8 @@ function sampleClient(overrides = {}) {
       },
     ],
     reports: [],
+    photos: [],
+    mealPlans: [],
     history: [],
     ...overrides,
   };
@@ -109,6 +113,7 @@ describe('interface', () => {
           sampleClient({
             id: 'client-2',
             fullName: 'Dev Shah',
+            phone: '555-0199',
             goal: '',
             allergies: '',
             progress: [],
@@ -120,7 +125,8 @@ describe('interface', () => {
     expect(screen.getByText('No weight yet')).toBeInTheDocument();
     expect(screen.getByText('No goal recorded yet.')).toBeInTheDocument();
 
-    await user.type(screen.getByLabelText('Search clients'), 'peanuts');
+    expect(screen.getAllByText('Active')).toHaveLength(2);
+    await user.type(screen.getByLabelText('Search clients'), '555-0100');
     expect(screen.getByRole('link', { name: /Asha Mehta/ })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Dev Shah/ })).not.toBeInTheDocument();
 
