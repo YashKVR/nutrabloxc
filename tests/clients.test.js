@@ -413,9 +413,97 @@ describe('client records', () => {
     if (!newerPlan.ok) throw new Error('expected meal plan');
     expect(newerPlan.client.mealPlans.map((plan) => plan.id)).toEqual(['m2', 'm1']);
     expect(newerPlan.client.mealPlans[1].details).toBe('Oats');
-    expect(newerPlan.client.mealPlans[1].items[0].calories).toBe(89);
-    expect(newerPlan.client.mealPlans[0].items[0].calories).toBe(178);
+    expect(newerPlan.client.mealPlans[1].options[0].name).toBe('Option 1');
+    expect(newerPlan.client.mealPlans[1].options[0].meals[0].name).toBe('Breakfast');
+    expect(newerPlan.client.mealPlans[1].options[0].meals[0].foods[0].calories).toBe(89);
+    expect(newerPlan.client.mealPlans[0].options[0].meals[0].foods[0].calories).toBe(178);
     expect(newerPlan.client.history.at(-1)?.message).toBe('Meal plan added: April plan.');
+    expect(
+      addMealPlan(
+        newerPlan.client,
+        {
+          title: 'Choices',
+          date: '2026-05-01',
+          options: [
+            {
+              name: ' Option 1 ',
+              meals: [
+                { name: ' Breakfast ', foods: [{ foodId: 'IN001', portions: 1 }] },
+                { name: 'Empty', foods: [{ foodId: '', portions: 1 }] },
+              ],
+            },
+            {
+              name: '',
+              meals: [{ name: 'Dinner', foods: [{ foodId: 'IN012', portions: 2 }] }],
+            },
+          ],
+        },
+        { id: 'm3', historyId: 'h3', now: '2026-05-01T00:00:00.000Z' },
+        foods,
+      ).ok,
+    ).toBe(true);
+    const choices = addMealPlan(
+      newerPlan.client,
+      {
+        title: 'Choices',
+        date: '2026-05-01',
+        options: [
+          {
+            name: ' Home ',
+            meals: [{ name: ' Breakfast ', foods: [{ foodId: 'IN001', portions: 1 }] }],
+          },
+          { name: '', meals: [{ name: 'Dinner', foods: [{ foodId: 'IN012', portions: 2 }] }] },
+        ],
+      },
+      { id: 'm3', historyId: 'h3', now: '2026-05-01T00:00:00.000Z' },
+      foods,
+    );
+    if (!choices.ok) throw new Error('expected choices');
+    expect(choices.mealPlan.options.map((option) => option.name)).toEqual(['Home', 'Option 2']);
+    expect(choices.mealPlan.options[1].meals[0].foods[0].calories).toBe(275.2);
+    expect(
+      addMealPlan(
+        newerPlan.client,
+        {
+          title: 'Bad',
+          date: '2026-05-01',
+          options: [
+            { name: 'Option 1', meals: [{ name: '', foods: [{ foodId: 'IN001', portions: 1 }] }] },
+          ],
+        },
+        { id: 'm4', historyId: 'h4', now },
+        foods,
+      ).ok,
+    ).toBe(false);
+    const legacyPlan = presentClient({
+      ...client(),
+      mealPlans: [
+        {
+          id: 'old-plan',
+          title: 'Old plan',
+          date: '2026-01-01',
+          details: '',
+          createdAt: now,
+          items: [
+            {
+              meal: 'Dinner',
+              foodId: 'IN001',
+              foodName: 'Besan (chickpea flour)',
+              portions: 1,
+              calories: 89,
+              protein: 5.2,
+              carbs: 13.3,
+              fats: 1.5,
+              fibre: 2.5,
+            },
+          ],
+        },
+      ],
+    });
+    expect(legacyPlan.mealPlans[0].options[0].meals[0].name).toBe('Dinner');
+    expect(legacyPlan.mealPlans[0].options[0].meals[0].foods[0].foodName).toBe(
+      'Besan (chickpea flour)',
+    );
 
     const legacy = presentClient(
       /** @type {import('../lib/clients.js').Client} */ ({

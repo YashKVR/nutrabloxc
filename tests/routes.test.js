@@ -4,6 +4,7 @@ import { GET as listClients, POST as createClient } from '../app/api/clients/rou
 import { GET as getClient, PATCH as updateClient } from '../app/api/clients/[id]/route.js';
 import { GET as getFile } from '../app/api/clients/[id]/files/[fileId]/route.js';
 import { POST as addMealPlan } from '../app/api/clients/[id]/meal-plans/route.js';
+import { GET as getMealPlanPdf } from '../app/api/clients/[id]/meal-plans/[planId]/pdf/route.js';
 import { POST as addPhoto } from '../app/api/clients/[id]/photos/route.js';
 import { POST as addProgress } from '../app/api/clients/[id]/progress/route.js';
 import { POST as addReport } from '../app/api/clients/[id]/reports/route.js';
@@ -343,6 +344,33 @@ describe('client routes', () => {
       context(client.id),
     );
     expect(plan.status).toBe(201);
-    expect((await plan.json()).mealPlan.title).toBe('March plan');
+    const savedPlan = await plan.json();
+    expect(savedPlan.mealPlan.title).toBe('March plan');
+    expect(savedPlan.mealPlan.options[0].meals[0].foods[0].foodName).toBe('Besan (chickpea flour)');
+    const pdf = await getMealPlanPdf(
+      request(
+        `http://localhost/api/clients/${client.id}/meal-plans/${savedPlan.mealPlan.id}/pdf`,
+        'GET',
+      ),
+      { params: Promise.resolve({ id: client.id, planId: savedPlan.mealPlan.id }) },
+    );
+    expect(pdf.status).toBe(200);
+    expect(pdf.headers.get('content-type')).toBe('application/pdf');
+    expect(pdf.headers.get('content-disposition')).toContain('march-plan.pdf');
+    expect(
+      Buffer.from(await pdf.arrayBuffer())
+        .subarray(0, 5)
+        .toString(),
+    ).toBe('%PDF-');
+    expect(
+      (
+        await getMealPlanPdf(
+          request('http://localhost/api/clients/missing/meal-plans/nope/pdf', 'GET'),
+          {
+            params: Promise.resolve({ id: 'missing', planId: 'nope' }),
+          },
+        )
+      ).status,
+    ).toBe(404);
   });
 });

@@ -9,7 +9,7 @@ Built:
 - Record weight and notes over time
 - Add reports, including more than one file on a report
 - Add one progress photo at a time and keep the earlier photos
-- Add meal plans from the food list and read earlier plans for that client
+- Add meal plans with several options, named meals, quantities, and a PDF download, and read earlier plans for that client
 - Read the history of a client record
 
 With `CLIENTS_SPREADSHEET_ID` set, client records are rows in that private Google spreadsheet. Uploaded files go in the Drive folder `DRIVE_FOLDER_ID`. The food dropdowns come from `Indian-Food-Database.csv`. Sign in, then use Connect Google once so the app can use your Drive. Tests still use a local file when `DATA_FILE` is set.

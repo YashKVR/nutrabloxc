@@ -95,25 +95,34 @@ test('nutritionist keeps a client record, progress, and report', async ({ page }
 
   await page.getByLabel('Meal plan title').fill('March plan');
   await page.getByLabel('Meal plan date').fill('2026-03-01');
-  await page.getByLabel('Food', { exact: true }).selectOption('IN001');
-  await page.getByRole('button', { name: 'Add food' }).click();
-  await expect(page.getByText('Breakfast: Besan (chickpea flour)')).toBeVisible();
+  await page.getByLabel('Breakfast food 1').selectOption('IN001');
+  await expect(page.getByText(/Besan \(chickpea flour\) · 1 × 0\.25 cup · 89 kcal/)).toBeVisible();
+  await page.getByRole('button', { name: 'Add option' }).click();
+  await page.getByLabel('Breakfast food 1').nth(1).selectOption('IN012');
   await page.getByRole('button', { name: 'Save diet' }).click();
   await expect(page.getByText('Meal plan added: March plan.')).toBeVisible();
+  await expect(page.getByText('Besan (chickpea flour) · 1 × 0.25 cup · 89 kcal')).toBeVisible();
   await expect(
-    page.getByText('Breakfast: Besan (chickpea flour) · 1 portion · 89 kcal'),
+    page.getByText(/Moong dal tadka \(yellow\) · 1 × 1 katori · 137\.6 kcal/),
   ).toBeVisible();
+  await expect(page.getByText('Option 2')).toBeVisible();
+  const downloadPromise = page.waitForEvent('download');
+  await page.getByRole('link', { name: 'Download PDF' }).click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toBe('march-plan.pdf');
 
   await page.getByLabel('Meal plan title').fill('April plan');
   await page.getByLabel('Meal plan date').fill('2026-04-01');
-  await page.getByLabel('Meal', { exact: true }).selectOption('Lunch');
-  await page.getByLabel('Food', { exact: true }).selectOption('IN012');
-  await page.getByLabel('Portions').fill('2');
-  await page.getByRole('button', { name: 'Add food' }).click();
+  await page.getByLabel('Option 1 meal 2 name').fill('Lunch plate');
+  await page.getByLabel('Lunch plate food 1').selectOption('IN012');
+  await page.getByLabel('Lunch plate quantity 1').fill('2');
+  await expect(
+    page.getByText(/Moong dal tadka \(yellow\) · 2 × 1 katori · 275\.2 kcal/),
+  ).toBeVisible();
   await page.getByRole('button', { name: 'Save diet' }).click();
   await expect(page.getByText('Meal plan added: April plan.')).toBeVisible();
   await expect(page.getByText('March plan', { exact: true })).toBeVisible();
-  await expect(page.getByText('Lunch: Moong dal tadka (yellow)')).toBeVisible();
+  await expect(page.getByText('Lunch plate')).toBeVisible();
 
   await page.goto('/');
   await expect(page.getByRole('link', { name: /Asha Mehta/ })).toBeVisible();

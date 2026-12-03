@@ -290,9 +290,23 @@ describe('interface', () => {
     await user.click(screen.getByRole('button', { name: 'Save diet' }));
     expect(await screen.findByText('Add at least one food.')).toBeInTheDocument();
 
+    await user.selectOptions(screen.getByLabelText('Breakfast food 1'), 'IN001');
+    expect(
+      screen.getByText(/Besan \(chickpea flour\) · 1 × 0.25 cup · 89 kcal/),
+    ).toBeInTheDocument();
+    await user.clear(screen.getByLabelText('Breakfast quantity 1'));
+    await user.type(screen.getByLabelText('Breakfast quantity 1'), '2');
+    expect(
+      screen.getByText(/Besan \(chickpea flour\) · 2 × 0.25 cup · 178 kcal/),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Add option' }));
+    expect(screen.getByLabelText('Option 2 name')).toHaveValue('Option 2');
+    await user.click(screen.getAllByRole('button', { name: 'Add meal' })[0]);
+    expect(screen.getByDisplayValue('New meal')).toBeInTheDocument();
+    await user.click(screen.getAllByRole('button', { name: 'Add food' })[0]);
+    await user.click(screen.getAllByRole('button', { name: 'Remove food' }).at(-1));
+
     global.fetch = vi.fn().mockRejectedValue(new Error('offline'));
-    await user.selectOptions(screen.getByLabelText('Food'), 'IN001');
-    await user.click(screen.getByRole('button', { name: 'Add food' }));
     await user.click(screen.getByRole('button', { name: 'Save diet' }));
     expect(await screen.findByText('Could not reach the server. Try again.')).toBeInTheDocument();
 
