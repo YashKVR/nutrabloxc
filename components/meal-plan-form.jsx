@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Field } from '@/components/field';
 import { SectionToggle } from '@/components/section-toggle';
@@ -20,24 +20,21 @@ const SUPPLEMENT_ERROR = 'Choose a supplement and enter a dose amount up to 20.'
 const controlClass =
   'flex h-10 w-full rounded-md border border-line bg-card px-3 py-2 text-sm text-ink outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-50';
 
-let keyCount = 0;
+/** @typedef {() => string} NextKey */
 
-function nextKey() {
-  keyCount += 1;
-  return `meal-${keyCount}`;
-}
-
-function createFood() {
-  return { key: nextKey(), foodId: '', portions: '1' };
+/** @param {string} key */
+function createFood(key) {
+  return { key, foodId: '', portions: '1' };
 }
 
 /**
+ * @param {string} key
  * @param {import('@/lib/food-math').Supplement} [item]
  * @param {Partial<{ quantity: string, timing: string, instructions: string }>} [overrides]
  */
-function createSupplement(item, overrides = {}) {
+function createSupplement(key, item, overrides = {}) {
   return {
-    key: nextKey(),
+    key,
     supplementId: item?.id ?? '',
     quantity: overrides.quantity ?? (item ? String(item.doseMin) : '1'),
     timing: overrides.timing ?? item?.timing ?? '',
@@ -46,57 +43,68 @@ function createSupplement(item, overrides = {}) {
 }
 
 /**
+ * @param {string} formId
  * @param {string} name
  * @param {boolean} [open]
+ * @param {string} [suffix]
  */
-function createMeal(name, open = false) {
-  return { key: nextKey(), name, open, foods: [createFood()] };
+function createMeal(formId, name, open = false, suffix = 'new') {
+  return {
+    key: `${formId}-meal-${suffix}`,
+    name,
+    open,
+    foods: [createFood(`${formId}-meal-${suffix}-food-0`)],
+  };
 }
 
-/** @param {number} number */
-function createOption(number) {
+/** @param {string} formId @param {number} number */
+function createOption(formId, number) {
   return {
-    key: nextKey(),
+    key: `${formId}-option-${number}`,
     name: `Option ${number}`,
     open: true,
-    meals: DEFAULT_MEALS.map((name) => createMeal(name)),
+    meals: DEFAULT_MEALS.map((name, mealIndex) =>
+      createMeal(formId, name, false, `option-${number}-${mealIndex}`),
+    ),
   };
 }
 
 /**
+ * @param {string} formId
  * @param {import('@/lib/clients').MealPlan} plan
  */
-function optionsFromPlan(plan) {
+function optionsFromPlan(formId, plan) {
   return plan.options.map((option, optionIndex) => ({
-    key: nextKey(),
+    key: `${formId}-option-${optionIndex}`,
     name: option.name || `Option ${optionIndex + 1}`,
     open: optionIndex === 0,
     meals: option.meals.map((meal, mealIndex) => ({
-      key: nextKey(),
+      key: `${formId}-option-${optionIndex}-meal-${mealIndex}`,
       name: meal.name,
       open: optionIndex === 0 && mealIndex === 0,
       foods:
         meal.foods.length > 0
-          ? meal.foods.map((food) => ({
-              key: nextKey(),
+          ? meal.foods.map((food, foodIndex) => ({
+              key: `${formId}-option-${optionIndex}-meal-${mealIndex}-food-${foodIndex}`,
               foodId: food.foodId,
               portions: String(food.portions),
             }))
-          : [createFood()],
+          : [createFood(`${formId}-option-${optionIndex}-meal-${mealIndex}-food-0`)],
     })),
   }));
 }
 
 /**
+ * @param {string} formId
  * @param {import('@/lib/clients').MealPlan} plan
  * @param {import('@/lib/food-math').Supplement[]} catalog
  */
-function supplementsFromPlan(plan, catalog) {
+function supplementsFromPlan(formId, plan, catalog) {
   const rows = plan.supplements ?? [];
-  if (rows.length === 0) return [createSupplement()];
-  return rows.map((row) => {
+  if (rows.length === 0) return [createSupplement(`${formId}-supplement-0`)];
+  return rows.map((row, index) => {
     const item = catalog.find((entry) => entry.id === row.supplementId);
-    return createSupplement(item, {
+    return createSupplement(`${formId}-supplement-${index}`, item, {
       quantity: String(row.quantity),
       timing: row.timing,
       instructions: row.instructions,
@@ -202,6 +210,13 @@ function activityFromPlan(plan) {
  */
 export function MealPlanForm({ clientId, foods, supplements = [], plan, onCancel, onSaved }) {
   const router = useRouter();
+  const formId = useId();
+  const extraKey = useRef(0);
+  /** @type {NextKey} */
+  const nextKey = () => {
+    extraKey.current += 1;
+    return `${formId}-extra-${extraKey.current}`;
+  };
   const editing = Boolean(plan);
   const [errors, setErrors] = useState(/** @type {Record<string, string>} */ ({}));
   const [message, setMessage] = useState('');
@@ -210,9 +225,13 @@ export function MealPlanForm({ clientId, foods, supplements = [], plan, onCancel
   const [title, setTitle] = useState(plan?.title ?? '');
   const [date, setDate] = useState(plan?.date ?? new Date().toISOString().slice(0, 10));
   const [details, setDetails] = useState(plan?.details ?? '');
-  const [options, setOptions] = useState(() => (plan ? optionsFromPlan(plan) : [createOption(1)]));
+  const [options, setOptions] = useState(() =>
+    plan ? optionsFromPlan(formId, plan) : [createOption(formId, 1)],
+  );
   const [supplementRows, setSupplementRows] = useState(() =>
-    plan ? supplementsFromPlan(plan, supplements) : [createSupplement()],
+    plan
+      ? supplementsFromPlan(formId, plan, supplements)
+      : [createSupplement(`${formId}-supplement-0`)],
   );
   const [supplementsOpen, setSupplementsOpen] = useState(true);
   const [activityOpen, setActivityOpen] = useState(true);
@@ -294,8 +313,8 @@ export function MealPlanForm({ clientId, foods, supplements = [], plan, onCancel
         setTitle('');
         setDate(new Date().toISOString().slice(0, 10));
         setDetails('');
-        setOptions([createOption(1)]);
-        setSupplementRows([createSupplement()]);
+        setOptions([createOption(formId, 1)]);
+        setSupplementRows([createSupplement(`${formId}-supplement-0`)]);
         setActivity(activityFromPlan());
       }
       onSaved?.();
@@ -576,7 +595,10 @@ export function MealPlanForm({ clientId, foods, supplements = [], plan, onCancel
                                 ...current,
                                 meals: current.meals.map((item) =>
                                   item.key === meal.key
-                                    ? { ...item, foods: [...item.foods, createFood()] }
+                                    ? {
+                                        ...item,
+                                        foods: [...item.foods, createFood(nextKey())],
+                                      }
                                     : item,
                                 ),
                               }))
@@ -602,7 +624,7 @@ export function MealPlanForm({ clientId, foods, supplements = [], plan, onCancel
                 onClick={() =>
                   updateOption(option.key, (current) => ({
                     ...current,
-                    meals: [...current.meals, createMeal('New meal', true)],
+                    meals: [...current.meals, createMeal(formId, 'New meal', true, nextKey())],
                   }))
                 }
               >
@@ -616,7 +638,26 @@ export function MealPlanForm({ clientId, foods, supplements = [], plan, onCancel
         <Button
           type="button"
           variant="outline"
-          onClick={() => setOptions((current) => [...current, createOption(current.length + 1)])}
+          onClick={() =>
+            setOptions((current) => {
+              const number = current.length + 1;
+              const optionKey = nextKey();
+              return [
+                ...current,
+                {
+                  key: optionKey,
+                  name: `Option ${number}`,
+                  open: true,
+                  meals: DEFAULT_MEALS.map((name, mealIndex) => ({
+                    key: `${optionKey}-meal-${mealIndex}`,
+                    name,
+                    open: false,
+                    foods: [createFood(`${optionKey}-meal-${mealIndex}-food-0`)],
+                  })),
+                },
+              ];
+            })
+          }
         >
           Add option
         </Button>
@@ -855,10 +896,9 @@ export function MealPlanForm({ clientId, foods, supplements = [], plan, onCancel
                         value={row.supplementId}
                         onChange={(event) => {
                           const item = supplements.find((entry) => entry.id === event.target.value);
-                          updateSupplement(row.key, (current) => ({
-                            ...createSupplement(item),
-                            key: current.key,
-                          }));
+                          updateSupplement(row.key, (current) =>
+                            createSupplement(current.key, item),
+                          );
                         }}
                       >
                         <option value="">Choose a supplement</option>
@@ -896,7 +936,7 @@ export function MealPlanForm({ clientId, foods, supplements = [], plan, onCancel
                       onClick={() =>
                         setSupplementRows((current) =>
                           current.length === 1
-                            ? [createSupplement()]
+                            ? [createSupplement(`${formId}-supplement-0`)]
                             : current.filter((item) => item.key !== row.key),
                         )
                       }
@@ -952,7 +992,9 @@ export function MealPlanForm({ clientId, foods, supplements = [], plan, onCancel
           <Button
             type="button"
             variant="outline"
-            onClick={() => setSupplementRows((current) => [...current, createSupplement()])}
+            onClick={() =>
+              setSupplementRows((current) => [...current, createSupplement(nextKey())])
+            }
           >
             Add supplement
           </Button>
