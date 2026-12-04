@@ -417,6 +417,15 @@ describe('client records', () => {
             instructions: ' One tablet daily ',
           },
         ],
+        activity: {
+          level: 'medium',
+          athlete: true,
+          sportName: ' Running ',
+          trainingSessionsWeekly: 4,
+          workoutSessionsWeekly: 2,
+          trainingPhase: 'pre-season',
+          notes: ' Track mornings ',
+        },
       },
       { id: 'm1', historyId: 'h1', now: '2026-03-01T00:00:00.000Z' },
       foods,
@@ -443,6 +452,15 @@ describe('client records', () => {
       quantity: 1,
       timing: 'With breakfast',
       instructions: 'One tablet daily',
+    });
+    expect(newerPlan.client.mealPlans[1].activity).toMatchObject({
+      level: 'medium',
+      athlete: true,
+      sportName: 'Running',
+      trainingSessionsWeekly: 4,
+      workoutSessionsWeekly: 2,
+      trainingPhase: 'pre-season',
+      notes: 'Track mornings',
     });
     expect(newerPlan.client.mealPlans[1].options[0].name).toBe('Option 1');
     expect(newerPlan.client.mealPlans[1].options[0].meals[0].name).toBe('Breakfast');
@@ -536,6 +554,7 @@ describe('client records', () => {
       'Besan (chickpea flour)',
     );
     expect(legacyPlan.mealPlans[0].supplements).toEqual([]);
+    expect(legacyPlan.mealPlans[0].activity.athlete).toBe(false);
     expect(
       addMealPlan(
         newerPlan.client,
@@ -551,6 +570,25 @@ describe('client records', () => {
           supplements: [{ supplementId: 'SU003', quantity: 0 }],
         },
         { id: 'm-bad-s', historyId: 'h-bad-s', now },
+        foods,
+        supplements,
+      ).ok,
+    ).toBe(false);
+    expect(
+      addMealPlan(
+        newerPlan.client,
+        {
+          title: 'Bad athlete',
+          date: '2026-05-01',
+          options: [
+            {
+              name: 'Option 1',
+              meals: [{ name: 'Breakfast', foods: [{ foodId: 'IN001', portions: 1 }] }],
+            },
+          ],
+          activity: { level: 'high', athlete: true, sportName: '' },
+        },
+        { id: 'm-bad-a', historyId: 'h-bad-a', now },
         foods,
         supplements,
       ).ok,

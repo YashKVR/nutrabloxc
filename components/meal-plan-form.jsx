@@ -8,6 +8,7 @@ import { Spinner } from '@/components/spinner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
+import { ACTIVITY_LEVELS, TRAINING_PHASES, emptyActivity } from '@/lib/activity';
 import { macroLabel, mealTotals, quantityText, scaleFood } from '@/lib/food-math';
 import { readJson, SERVER_UNREACHABLE } from '@/lib/read-json';
 import { cn } from '@/lib/utils';
@@ -160,6 +161,36 @@ function draftSupplements(rows) {
 }
 
 /**
+ * @typedef {Object} ActivityFormState
+ * @property {import('@/lib/activity').ActivityLevel | ''} level
+ * @property {boolean} athlete
+ * @property {string} sportName
+ * @property {string} trainingSessionsWeekly
+ * @property {string} workoutSessionsWeekly
+ * @property {import('@/lib/activity').TrainingPhase} trainingPhase
+ * @property {string} notes
+ */
+
+/**
+ * @param {import('@/lib/clients').MealPlan} [plan]
+ * @returns {ActivityFormState}
+ */
+function activityFromPlan(plan) {
+  const activity = { ...emptyActivity(), ...(plan?.activity ?? {}) };
+  return {
+    level: activity.level || '',
+    athlete: Boolean(activity.athlete),
+    sportName: activity.sportName || '',
+    trainingSessionsWeekly:
+      activity.trainingSessionsWeekly == null ? '' : String(activity.trainingSessionsWeekly),
+    workoutSessionsWeekly:
+      activity.workoutSessionsWeekly == null ? '' : String(activity.workoutSessionsWeekly),
+    trainingPhase: activity.trainingPhase || '',
+    notes: activity.notes || '',
+  };
+}
+
+/**
  * @param {{
  *   clientId: string,
  *   foods: import('@/lib/food-math').Food[],
@@ -184,6 +215,8 @@ export function MealPlanForm({ clientId, foods, supplements = [], plan, onCancel
     plan ? supplementsFromPlan(plan, supplements) : [createSupplement()],
   );
   const [supplementsOpen, setSupplementsOpen] = useState(true);
+  const [activityOpen, setActivityOpen] = useState(true);
+  const [activity, setActivity] = useState(() => activityFromPlan(plan));
 
   /** @param {string} optionKey @param {(option: ReturnType<typeof createOption>) => ReturnType<typeof createOption>} recipe */
   function updateOption(optionKey, recipe) {
@@ -230,6 +263,15 @@ export function MealPlanForm({ clientId, foods, supplements = [], plan, onCancel
           details,
           options: draft.payload,
           supplements: supplementDraft.payload,
+          activity: {
+            level: activity.level,
+            athlete: activity.athlete,
+            sportName: activity.sportName,
+            trainingSessionsWeekly: activity.trainingSessionsWeekly,
+            workoutSessionsWeekly: activity.workoutSessionsWeekly,
+            trainingPhase: activity.trainingPhase,
+            notes: activity.notes,
+          },
         }),
       });
       const data = await readJson(response);
@@ -240,6 +282,7 @@ export function MealPlanForm({ clientId, foods, supplements = [], plan, onCancel
           data.error ||
             data.errors?.options ||
             data.errors?.supplements ||
+            data.errors?.activity ||
             'Check the highlighted fields.',
         );
         return;
@@ -253,6 +296,7 @@ export function MealPlanForm({ clientId, foods, supplements = [], plan, onCancel
         setDetails('');
         setOptions([createOption(1)]);
         setSupplementRows([createSupplement()]);
+        setActivity(activityFromPlan());
       }
       onSaved?.();
       router.refresh();
@@ -577,6 +621,210 @@ export function MealPlanForm({ clientId, foods, supplements = [], plan, onCancel
           Add option
         </Button>
       </div>
+      <section className="grid gap-4 rounded-md border border-line p-4">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div className="flex min-w-48 flex-1 items-end gap-2">
+            <SectionToggle
+              open={activityOpen}
+              label={`${activityOpen ? 'Hide' : 'Show'} activity details`}
+              onClick={() => setActivityOpen((open) => !open)}
+            />
+            <p className="pb-2 text-sm font-medium">Activity details</p>
+          </div>
+        </div>
+        {errors.activity ? (
+          <p role="alert" className="text-sm text-danger">
+            {errors.activity}
+          </p>
+        ) : null}
+        {activityOpen ? (
+          <div className="grid gap-4 border-t border-line pt-4">
+            <fieldset className="grid gap-3">
+              <legend className="text-sm font-medium text-ink">Daily activity level</legend>
+              <p className="text-xs text-muted">
+                Choose one level that best matches this client for this plan.
+              </p>
+              <div className="grid gap-2">
+                {ACTIVITY_LEVELS.map((item) => {
+                  const selected = activity.level === item.id;
+                  return (
+                    <label
+                      key={item.id}
+                      className={cn(
+                        'flex cursor-pointer items-start gap-3 rounded-md border px-3 py-3',
+                        selected ? 'border-primary bg-accent/40' : 'border-line bg-card',
+                      )}
+                    >
+                      <input
+                        type="radio"
+                        name={editing ? `activity-level-${plan?.id}` : 'activity-level'}
+                        className="mt-1"
+                        checked={selected}
+                        onChange={() => setActivity((current) => ({ ...current, level: item.id }))}
+                      />
+                      <span className="grid gap-0.5">
+                        <span className="text-sm font-medium text-ink">{item.label}</span>
+                        <span className="text-xs text-muted">{item.detail}</span>
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
+              {activity.level ? (
+                <button
+                  type="button"
+                  className="justify-self-start text-sm text-primary"
+                  onClick={() => setActivity((current) => ({ ...current, level: '' }))}
+                >
+                  Clear activity level
+                </button>
+              ) : null}
+            </fieldset>
+            <div className="grid gap-2">
+              <p className="text-sm font-medium text-ink">Client type</p>
+              <div className="grid gap-2 sm:grid-cols-2">
+                <button
+                  type="button"
+                  aria-pressed={!activity.athlete}
+                  className={cn(
+                    'rounded-md border px-3 py-3 text-left',
+                    !activity.athlete ? 'border-primary bg-accent' : 'border-line bg-card',
+                  )}
+                  onClick={() => setActivity((current) => ({ ...current, athlete: false }))}
+                >
+                  <span className="block text-sm font-medium text-ink">Not an athlete</span>
+                  <span className="mt-0.5 block text-xs text-muted">General nutrition</span>
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={activity.athlete}
+                  className={cn(
+                    'rounded-md border px-3 py-3 text-left',
+                    activity.athlete ? 'border-primary bg-accent' : 'border-line bg-card',
+                  )}
+                  onClick={() => setActivity((current) => ({ ...current, athlete: true }))}
+                >
+                  <span className="block text-sm font-medium text-ink">Athlete</span>
+                  <span className="mt-0.5 block text-xs text-muted">Sports nutrition details</span>
+                </button>
+              </div>
+            </div>
+            {activity.athlete ? (
+              <div className="grid gap-3 border-t border-line pt-4">
+                <Field label="Sport name" name={editing ? `sport-${plan?.id}` : 'sport'}>
+                  <Input
+                    id={editing ? `sport-${plan?.id}` : 'sport'}
+                    aria-label="Sport name"
+                    value={activity.sportName}
+                    onChange={(event) =>
+                      setActivity((current) => ({ ...current, sportName: event.target.value }))
+                    }
+                    placeholder="e.g. Cricket, Running, Football"
+                  />
+                </Field>
+                <div className="grid gap-3 md:grid-cols-2">
+                  <Field
+                    label="Training sessions weekly"
+                    name={editing ? `training-sessions-${plan?.id}` : 'training-sessions'}
+                  >
+                    <Input
+                      id={editing ? `training-sessions-${plan?.id}` : 'training-sessions'}
+                      aria-label="Training sessions weekly"
+                      type="number"
+                      min="0"
+                      max="21"
+                      step="1"
+                      value={activity.trainingSessionsWeekly}
+                      onChange={(event) =>
+                        setActivity((current) => ({
+                          ...current,
+                          trainingSessionsWeekly: event.target.value,
+                        }))
+                      }
+                      placeholder="Skill / sport sessions"
+                    />
+                  </Field>
+                  <Field
+                    label="Workout sessions weekly"
+                    name={editing ? `workout-sessions-${plan?.id}` : 'workout-sessions'}
+                  >
+                    <Input
+                      id={editing ? `workout-sessions-${plan?.id}` : 'workout-sessions'}
+                      aria-label="Workout sessions weekly"
+                      type="number"
+                      min="0"
+                      max="21"
+                      step="1"
+                      value={activity.workoutSessionsWeekly}
+                      onChange={(event) =>
+                        setActivity((current) => ({
+                          ...current,
+                          workoutSessionsWeekly: event.target.value,
+                        }))
+                      }
+                      placeholder="Gym / S&C sessions"
+                    />
+                  </Field>
+                </div>
+                <Field
+                  label="Training phase"
+                  name={editing ? `training-phase-${plan?.id}` : 'training-phase'}
+                >
+                  <select
+                    id={editing ? `training-phase-${plan?.id}` : 'training-phase'}
+                    className={cn(controlClass)}
+                    aria-label="Training phase"
+                    value={activity.trainingPhase}
+                    onChange={(event) =>
+                      setActivity((current) => ({
+                        ...current,
+                        trainingPhase: /** @type {import('@/lib/activity').TrainingPhase} */ (
+                          event.target.value
+                        ),
+                      }))
+                    }
+                  >
+                    {TRAINING_PHASES.map((phase) => (
+                      <option key={phase.id || 'none'} value={phase.id}>
+                        {phase.label}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+                <Field
+                  label="Activity notes"
+                  name={editing ? `activity-notes-${plan?.id}` : 'activity-notes'}
+                >
+                  <Textarea
+                    id={editing ? `activity-notes-${plan?.id}` : 'activity-notes'}
+                    aria-label="Activity notes"
+                    value={activity.notes}
+                    onChange={(event) =>
+                      setActivity((current) => ({ ...current, notes: event.target.value }))
+                    }
+                    placeholder="Schedule, position, competition dates, recovery needs"
+                  />
+                </Field>
+              </div>
+            ) : (
+              <Field
+                label="Activity notes"
+                name={editing ? `activity-notes-${plan?.id}` : 'activity-notes'}
+              >
+                <Textarea
+                  id={editing ? `activity-notes-${plan?.id}` : 'activity-notes'}
+                  aria-label="Activity notes"
+                  value={activity.notes}
+                  onChange={(event) =>
+                    setActivity((current) => ({ ...current, notes: event.target.value }))
+                  }
+                  placeholder="Optional notes on movement, steps, or lifestyle"
+                />
+              </Field>
+            )}
+          </div>
+        ) : null}
+      </section>
       <section className="grid gap-4 rounded-md border border-line p-4">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div className="flex min-w-48 flex-1 items-end gap-2">

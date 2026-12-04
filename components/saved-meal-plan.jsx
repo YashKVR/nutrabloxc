@@ -4,6 +4,12 @@ import { useState } from 'react';
 import { MealPlanForm } from '@/components/meal-plan-form';
 import { SectionToggle } from '@/components/section-toggle';
 import { Button } from '@/components/ui/button';
+import {
+  activityLevelDetail,
+  activityLevelLabel,
+  hasActivityDetails,
+  trainingPhaseLabel,
+} from '@/lib/activity';
 import { macroLabel, mealTotals, quantityText } from '@/lib/food-math';
 import { formatDate } from '@/lib/format';
 
@@ -28,7 +34,10 @@ export function SavedMealPlan({ clientId, plan, foods, supplements = [] }) {
   const [mealsOpen, setMealsOpen] = useState(() =>
     plan.options.map((option) => option.meals.map(() => true)),
   );
+  const [activityOpen, setActivityOpen] = useState(true);
   const [supplementsOpen, setSupplementsOpen] = useState(true);
+  const planActivity = plan.activity;
+  const showActivity = hasActivityDetails(planActivity);
   const planSupplements = plan.supplements ?? [];
 
   /** @param {number} optionIndex */
@@ -119,6 +128,46 @@ export function SavedMealPlan({ clientId, plan, foods, supplements = [] }) {
           ) : null}
         </div>
       ))}
+      {showActivity && planActivity ? (
+        <div className="grid gap-2">
+          <div className="flex items-center gap-2">
+            <SectionToggle
+              open={activityOpen}
+              label={`${activityOpen ? 'Hide' : 'Show'} saved activity details`}
+              onClick={() => setActivityOpen((open) => !open)}
+            />
+            <p className="text-sm font-medium text-primary">Activity details</p>
+          </div>
+          {activityOpen ? (
+            <ul className="grid gap-1 pl-4 text-sm">
+              {planActivity.level ? (
+                <li>
+                  {activityLevelLabel(planActivity.level)}
+                  {activityLevelDetail(planActivity.level)
+                    ? ` · ${activityLevelDetail(planActivity.level)}`
+                    : ''}
+                </li>
+              ) : null}
+              <li>{planActivity.athlete ? 'Athlete' : 'Not an athlete'}</li>
+              {planActivity.athlete && planActivity.sportName ? (
+                <li>Sport · {planActivity.sportName}</li>
+              ) : null}
+              {planActivity.athlete && planActivity.trainingSessionsWeekly != null ? (
+                <li>Training sessions weekly · {planActivity.trainingSessionsWeekly}</li>
+              ) : null}
+              {planActivity.athlete && planActivity.workoutSessionsWeekly != null ? (
+                <li>Workout sessions weekly · {planActivity.workoutSessionsWeekly}</li>
+              ) : null}
+              {planActivity.athlete && planActivity.trainingPhase ? (
+                <li>Phase · {trainingPhaseLabel(planActivity.trainingPhase)}</li>
+              ) : null}
+              {planActivity.notes ? (
+                <li className="whitespace-pre-wrap text-muted">{planActivity.notes}</li>
+              ) : null}
+            </ul>
+          ) : null}
+        </div>
+      ) : null}
       {planSupplements.length > 0 ? (
         <div className="grid gap-2">
           <div className="flex items-center gap-2">

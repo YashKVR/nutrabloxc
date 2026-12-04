@@ -37,6 +37,15 @@ const plan = {
       instructions: '1 sachet once weekly, mixed in water or milk.',
     },
   ],
+  activity: {
+    level: 'high',
+    athlete: true,
+    sportName: 'Cricket',
+    trainingSessionsWeekly: 5,
+    workoutSessionsWeekly: 3,
+    trainingPhase: 'in-season',
+    notes: 'Match days on weekends.',
+  },
   options: [
     {
       name: 'Option 1',
@@ -110,7 +119,7 @@ describe('meal plan pdf', () => {
     const bytes = await mealPlanPdf(plan, 'Asha Mehta');
     expect(Buffer.from(bytes).subarray(0, 5).toString()).toBe('%PDF-');
     const document = await PDFDocument.load(bytes);
-    expect(document.getPageCount()).toBe(3);
+    expect(document.getPageCount()).toBe(4);
   });
 
   it('continues a long option onto another page instead of sharing it', async () => {

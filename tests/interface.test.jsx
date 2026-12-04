@@ -312,6 +312,14 @@ describe('interface', () => {
     expect(screen.queryByLabelText('Breakfast food 1')).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Find a food')).not.toBeInTheDocument();
     expect(screen.getByLabelText('Supplement 1')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Not an athlete/i })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await user.click(screen.getByText('Medium activity'));
+    await user.click(screen.getByRole('button', { name: /^Athlete/i }));
+    expect(screen.getByLabelText('Sport name')).toBeInTheDocument();
+    await user.type(screen.getByLabelText('Sport name'), 'Cricket');
     await user.click(screen.getByRole('button', { name: 'Show option 1 meal 1' }));
     expect(screen.getByLabelText('Breakfast food 1')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Hide option 1 meal 1' }));
@@ -355,13 +363,15 @@ describe('interface', () => {
     await user.type(screen.getByLabelText('Meal plan title'), 'March plan');
     await user.click(screen.getByRole('button', { name: 'Save diet' }));
     expect(await screen.findByText('Meal plan saved.')).toBeInTheDocument();
-    expect(global.fetch).toHaveBeenCalledWith(
-      '/api/clients/client-1/meal-plans',
-      expect.objectContaining({
-        method: 'POST',
-        body: expect.stringContaining('"supplementId":"SU003"'),
-      }),
+    const savedBody = JSON.parse(
+      /** @type {string} */ (vi.mocked(global.fetch).mock.calls.at(-1)?.[1]?.body),
     );
+    expect(savedBody.supplements[0].supplementId).toBe('SU003');
+    expect(savedBody.activity).toMatchObject({
+      level: 'medium',
+      athlete: true,
+      sportName: 'Cricket',
+    });
   });
 
   it('unlocks with the right password and shows a wrong one', async () => {
