@@ -8,18 +8,28 @@ import { macroLabel, mealTotals, quantityText } from '@/lib/food-math';
 import { formatDate } from '@/lib/format';
 
 /**
+ * @param {import('@/lib/clients').MealSupplement} item
+ */
+function supplementDose(item) {
+  return `${item.quantity} ${item.unitType}${item.strength ? ` · ${item.strength}` : ''}`;
+}
+
+/**
  * @param {{
  *   clientId: string,
  *   plan: import('@/lib/clients').MealPlan,
  *   foods: import('@/lib/food-math').Food[],
+ *   supplements?: import('@/lib/food-math').Supplement[],
  * }} props
  */
-export function SavedMealPlan({ clientId, plan, foods }) {
+export function SavedMealPlan({ clientId, plan, foods, supplements = [] }) {
   const [editing, setEditing] = useState(false);
   const [optionsOpen, setOptionsOpen] = useState(() => plan.options.map(() => true));
   const [mealsOpen, setMealsOpen] = useState(() =>
     plan.options.map((option) => option.meals.map(() => true)),
   );
+  const [supplementsOpen, setSupplementsOpen] = useState(true);
+  const planSupplements = plan.supplements ?? [];
 
   /** @param {number} optionIndex */
   function toggleOption(optionIndex) {
@@ -48,6 +58,7 @@ export function SavedMealPlan({ clientId, plan, foods }) {
         <MealPlanForm
           clientId={clientId}
           foods={foods}
+          supplements={supplements}
           plan={plan}
           onCancel={() => setEditing(false)}
           onSaved={() => setEditing(false)}
@@ -108,6 +119,33 @@ export function SavedMealPlan({ clientId, plan, foods }) {
           ) : null}
         </div>
       ))}
+      {planSupplements.length > 0 ? (
+        <div className="grid gap-2">
+          <div className="flex items-center gap-2">
+            <SectionToggle
+              open={supplementsOpen}
+              label={`${supplementsOpen ? 'Hide' : 'Show'} saved supplements`}
+              onClick={() => setSupplementsOpen((open) => !open)}
+            />
+            <p className="text-sm font-medium text-primary">Supplements</p>
+          </div>
+          {supplementsOpen ? (
+            <ul className="grid gap-2 pl-4 text-sm">
+              {planSupplements.map((item, index) => (
+                <li key={`${plan.id}-supplement-${index}`} className="grid gap-0.5">
+                  <span className="font-medium">
+                    {item.supplementName} · {supplementDose(item)}
+                  </span>
+                  {item.timing ? <span className="text-muted">When: {item.timing}</span> : null}
+                  {item.instructions ? (
+                    <span className="whitespace-pre-wrap text-muted">{item.instructions}</span>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </div>
+      ) : null}
       <div className="flex flex-wrap gap-2">
         <Button type="button" variant="outline" size="sm" onClick={() => setEditing(true)}>
           Edit

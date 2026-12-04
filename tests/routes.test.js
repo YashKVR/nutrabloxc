@@ -345,6 +345,14 @@ describe('client routes', () => {
         title: 'March plan',
         date: '2026-03-01',
         items: [{ meal: 'Breakfast', foodId: 'IN001', portions: 1 }],
+        supplements: [
+          {
+            supplementId: 'SU003',
+            quantity: 1,
+            timing: 'With breakfast',
+            instructions: 'One tablet daily',
+          },
+        ],
       }),
       context(client.id),
     );
@@ -352,6 +360,7 @@ describe('client routes', () => {
     const savedPlan = await plan.json();
     expect(savedPlan.mealPlan.title).toBe('March plan');
     expect(savedPlan.mealPlan.options[0].meals[0].foods[0].foodName).toBe('Besan (chickpea flour)');
+    expect(savedPlan.mealPlan.supplements[0].supplementId).toBe('SU003');
     const edited = await patchMealPlan(
       request(
         `http://localhost/api/clients/${client.id}/meal-plans/${savedPlan.mealPlan.id}`,
@@ -360,12 +369,22 @@ describe('client routes', () => {
           title: 'March plan revised',
           date: '2026-03-02',
           items: [{ meal: 'Breakfast', foodId: 'IN001', portions: 2 }],
+          supplements: [
+            {
+              supplementId: 'SU004',
+              quantity: 1,
+              timing: 'With lunch',
+              instructions: 'One capsule daily',
+            },
+          ],
         },
       ),
       { params: Promise.resolve({ id: client.id, planId: savedPlan.mealPlan.id }) },
     );
     expect(edited.status).toBe(200);
-    expect((await edited.json()).mealPlan.options[0].meals[0].foods[0].calories).toBe(178);
+    const editedPlan = await edited.json();
+    expect(editedPlan.mealPlan.options[0].meals[0].foods[0].calories).toBe(178);
+    expect(editedPlan.mealPlan.supplements[0].supplementId).toBe('SU004');
     const pdf = await getMealPlanPdf(
       request(
         `http://localhost/api/clients/${client.id}/meal-plans/${savedPlan.mealPlan.id}/pdf`,

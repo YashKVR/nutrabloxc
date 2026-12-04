@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { loadFoods } from '../lib/foods.js';
+import { loadSupplements } from '../lib/supplements.js';
 import {
   addMealPlan,
   addProgress,
@@ -400,6 +401,7 @@ describe('client records', () => {
     const noPlans = client();
     delete noPlans.mealPlans;
     const foods = loadFoods();
+    const supplements = loadSupplements();
     const olderPlan = addMealPlan(
       noPlans,
       {
@@ -407,9 +409,18 @@ describe('client records', () => {
         date: '2026-03-01',
         details: ' Oats ',
         items: [{ meal: 'Breakfast', foodId: 'IN001', portions: 1 }],
+        supplements: [
+          {
+            supplementId: 'SU003',
+            quantity: 1,
+            timing: ' With breakfast ',
+            instructions: ' One tablet daily ',
+          },
+        ],
       },
       { id: 'm1', historyId: 'h1', now: '2026-03-01T00:00:00.000Z' },
       foods,
+      supplements,
     );
     if (!olderPlan.ok) throw new Error('expected meal plan');
     const newerPlan = addMealPlan(
@@ -426,6 +437,13 @@ describe('client records', () => {
     if (!newerPlan.ok) throw new Error('expected meal plan');
     expect(newerPlan.client.mealPlans.map((plan) => plan.id)).toEqual(['m2', 'm1']);
     expect(newerPlan.client.mealPlans[1].details).toBe('Oats');
+    expect(newerPlan.client.mealPlans[1].supplements[0]).toMatchObject({
+      supplementId: 'SU003',
+      supplementName: 'Vitamin D3 400 IU tablet / capsule (daily)',
+      quantity: 1,
+      timing: 'With breakfast',
+      instructions: 'One tablet daily',
+    });
     expect(newerPlan.client.mealPlans[1].options[0].name).toBe('Option 1');
     expect(newerPlan.client.mealPlans[1].options[0].meals[0].name).toBe('Breakfast');
     expect(newerPlan.client.mealPlans[1].options[0].meals[0].foods[0].calories).toBe(89);
@@ -517,6 +535,26 @@ describe('client records', () => {
     expect(legacyPlan.mealPlans[0].options[0].meals[0].foods[0].foodName).toBe(
       'Besan (chickpea flour)',
     );
+    expect(legacyPlan.mealPlans[0].supplements).toEqual([]);
+    expect(
+      addMealPlan(
+        newerPlan.client,
+        {
+          title: 'Bad supplement',
+          date: '2026-05-01',
+          options: [
+            {
+              name: 'Option 1',
+              meals: [{ name: 'Breakfast', foods: [{ foodId: 'IN001', portions: 1 }] }],
+            },
+          ],
+          supplements: [{ supplementId: 'SU003', quantity: 0 }],
+        },
+        { id: 'm-bad-s', historyId: 'h-bad-s', now },
+        foods,
+        supplements,
+      ).ok,
+    ).toBe(false);
 
     const edited = updateMealPlan(
       choices.client,

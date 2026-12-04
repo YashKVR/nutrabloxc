@@ -2,7 +2,7 @@
 
 Private workspace for one nutritionist to keep client information, progress, reports, and history.
 
-A password in `APP_PASSWORD` opens the workspace. Client records are kept in a private Google spreadsheet, and uploads go in a private Drive folder. Diet foods come from `Indian-Food-Database.csv`. Set the Google values in `.env.local`, then use Connect Google once.
+A password in `APP_PASSWORD` opens the workspace. Client records are kept in a private Google spreadsheet, and uploads go in a private Drive folder. Diet foods come from `Indian-Food-Database.csv`. Supplements come from `Indian-Supplement-Database.csv`. Set the Google values in `.env.local`, then use Connect Google once.
 
 ## Scripts
 

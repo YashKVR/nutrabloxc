@@ -25,6 +25,18 @@ const plan = {
   date: '2026-03-01',
   details: 'Keep variety across the week.',
   createdAt: '2026-03-01T00:00:00.000Z',
+  supplements: [
+    {
+      supplementId: 'SU001',
+      supplementName: 'Vitamin D3 60,000 IU sachet (granules)',
+      form: 'Sachet (granules)',
+      unitType: 'sachet',
+      strength: '60000 IU',
+      quantity: 1,
+      timing: 'With a fat-containing meal',
+      instructions: '1 sachet once weekly, mixed in water or milk.',
+    },
+  ],
   options: [
     {
       name: 'Option 1',
@@ -98,7 +110,7 @@ describe('meal plan pdf', () => {
     const bytes = await mealPlanPdf(plan, 'Asha Mehta');
     expect(Buffer.from(bytes).subarray(0, 5).toString()).toBe('%PDF-');
     const document = await PDFDocument.load(bytes);
-    expect(document.getPageCount()).toBe(2);
+    expect(document.getPageCount()).toBe(3);
   });
 
   it('continues a long option onto another page instead of sharing it', async () => {

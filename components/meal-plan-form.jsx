@@ -14,6 +14,7 @@ import { cn } from '@/lib/utils';
 
 const DEFAULT_MEALS = ['Breakfast', 'Lunch', 'Snacks', 'Dinner'];
 const FOOD_ERROR = 'Name each meal, choose a food, and enter a quantity up to 20.';
+const SUPPLEMENT_ERROR = 'Choose a supplement and enter a dose amount up to 20.';
 
 const controlClass =
   'flex h-10 w-full rounded-md border border-line bg-card px-3 py-2 text-sm text-ink outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-50';
@@ -27,6 +28,20 @@ function nextKey() {
 
 function createFood() {
   return { key: nextKey(), foodId: '', portions: '1' };
+}
+
+/**
+ * @param {import('@/lib/food-math').Supplement} [item]
+ * @param {Partial<{ quantity: string, timing: string, instructions: string }>} [overrides]
+ */
+function createSupplement(item, overrides = {}) {
+  return {
+    key: nextKey(),
+    supplementId: item?.id ?? '',
+    quantity: overrides.quantity ?? (item ? String(item.doseMin) : '1'),
+    timing: overrides.timing ?? item?.timing ?? '',
+    instructions: overrides.instructions ?? item?.typicalDose ?? '',
+  };
 }
 
 /**
@@ -72,6 +87,23 @@ function optionsFromPlan(plan) {
 }
 
 /**
+ * @param {import('@/lib/clients').MealPlan} plan
+ * @param {import('@/lib/food-math').Supplement[]} catalog
+ */
+function supplementsFromPlan(plan, catalog) {
+  const rows = plan.supplements ?? [];
+  if (rows.length === 0) return [createSupplement()];
+  return rows.map((row) => {
+    const item = catalog.find((entry) => entry.id === row.supplementId);
+    return createSupplement(item, {
+      quantity: String(row.quantity),
+      timing: row.timing,
+      instructions: row.instructions,
+    });
+  });
+}
+
+/**
  * @param {Array<{ name: string, meals: Array<{ name: string, foods: Array<{ foodId: string, portions: string }> }> }>} options
  */
 function draftPayload(options) {
@@ -104,15 +136,40 @@ function draftPayload(options) {
 }
 
 /**
+ * @param {ReturnType<typeof createSupplement>[]} rows
+ */
+function draftSupplements(rows) {
+  /** @type {string} */
+  let error = '';
+  /** @type {Array<{ supplementId: string, quantity: number, timing: string, instructions: string }>} */
+  const payload = [];
+  for (const row of rows) {
+    if (!row.supplementId) continue;
+    const quantity = Number(row.quantity);
+    if (!Number.isFinite(quantity) || quantity <= 0 || quantity > 20) error = SUPPLEMENT_ERROR;
+    else {
+      payload.push({
+        supplementId: row.supplementId,
+        quantity,
+        timing: row.timing.trim(),
+        instructions: row.instructions.trim(),
+      });
+    }
+  }
+  return { error, payload };
+}
+
+/**
  * @param {{
  *   clientId: string,
  *   foods: import('@/lib/food-math').Food[],
+ *   supplements?: import('@/lib/food-math').Supplement[],
  *   plan?: import('@/lib/clients').MealPlan,
  *   onCancel?: () => void,
  *   onSaved?: () => void,
  * }} props
  */
-export function MealPlanForm({ clientId, foods, plan, onCancel, onSaved }) {
+export function MealPlanForm({ clientId, foods, supplements = [], plan, onCancel, onSaved }) {
   const router = useRouter();
   const editing = Boolean(plan);
   const [errors, setErrors] = useState(/** @type {Record<string, string>} */ ({}));
@@ -123,6 +180,10 @@ export function MealPlanForm({ clientId, foods, plan, onCancel, onSaved }) {
   const [date, setDate] = useState(plan?.date ?? new Date().toISOString().slice(0, 10));
   const [details, setDetails] = useState(plan?.details ?? '');
   const [options, setOptions] = useState(() => (plan ? optionsFromPlan(plan) : [createOption(1)]));
+  const [supplementRows, setSupplementRows] = useState(() =>
+    plan ? supplementsFromPlan(plan, supplements) : [createSupplement()],
+  );
+  const [supplementsOpen, setSupplementsOpen] = useState(true);
 
   /** @param {string} optionKey @param {(option: ReturnType<typeof createOption>) => ReturnType<typeof createOption>} recipe */
   function updateOption(optionKey, recipe) {
@@ -131,14 +192,26 @@ export function MealPlanForm({ clientId, foods, plan, onCancel, onSaved }) {
     );
   }
 
+  /**
+   * @param {string} rowKey
+   * @param {(row: ReturnType<typeof createSupplement>) => ReturnType<typeof createSupplement>} recipe
+   */
+  function updateSupplement(rowKey, recipe) {
+    setSupplementRows((current) => current.map((row) => (row.key === rowKey ? recipe(row) : row)));
+  }
+
   /** @param {import('react').FormEvent<HTMLFormElement>} event */
   async function onSubmit(event) {
     event.preventDefault();
     const draft = draftPayload(options);
-    if (draft.error) {
+    const supplementDraft = draftSupplements(supplementRows);
+    if (draft.error || supplementDraft.error) {
       setFailed(true);
-      setErrors({ options: draft.error });
-      setMessage(draft.error);
+      setErrors({
+        ...(draft.error ? { options: draft.error } : {}),
+        ...(supplementDraft.error ? { supplements: supplementDraft.error } : {}),
+      });
+      setMessage(draft.error || supplementDraft.error);
       return;
     }
     setPending(true);
@@ -151,13 +224,24 @@ export function MealPlanForm({ clientId, foods, plan, onCancel, onSaved }) {
       const response = await fetch(url, {
         method: editing ? 'PATCH' : 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ title, date, details, options: draft.payload }),
+        body: JSON.stringify({
+          title,
+          date,
+          details,
+          options: draft.payload,
+          supplements: supplementDraft.payload,
+        }),
       });
       const data = await readJson(response);
       if (!response.ok) {
         setErrors(data.errors ?? {});
         setFailed(true);
-        setMessage(data.error || data.errors?.options || 'Check the highlighted fields.');
+        setMessage(
+          data.error ||
+            data.errors?.options ||
+            data.errors?.supplements ||
+            'Check the highlighted fields.',
+        );
         return;
       }
       setErrors({});
@@ -168,6 +252,7 @@ export function MealPlanForm({ clientId, foods, plan, onCancel, onSaved }) {
         setDate(new Date().toISOString().slice(0, 10));
         setDetails('');
         setOptions([createOption(1)]);
+        setSupplementRows([createSupplement()]);
       }
       onSaved?.();
       router.refresh();
@@ -492,6 +577,139 @@ export function MealPlanForm({ clientId, foods, plan, onCancel, onSaved }) {
           Add option
         </Button>
       </div>
+      <section className="grid gap-4 rounded-md border border-line p-4">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div className="flex min-w-48 flex-1 items-end gap-2">
+            <SectionToggle
+              open={supplementsOpen}
+              label={`${supplementsOpen ? 'Hide' : 'Show'} supplements`}
+              onClick={() => setSupplementsOpen((open) => !open)}
+            />
+            <p className="pb-2 text-sm font-medium">Supplements</p>
+          </div>
+        </div>
+        {errors.supplements ? (
+          <p role="alert" className="text-sm text-danger">
+            {errors.supplements}
+          </p>
+        ) : null}
+        {supplementsOpen
+          ? supplementRows.map((row, rowIndex) => {
+              const chosen = supplements.find((item) => item.id === row.supplementId);
+              return (
+                <div key={row.key} className="grid gap-3 border-t border-line pt-4">
+                  <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_8rem_auto] md:items-end">
+                    <Field label="Supplement" name={`${row.key}-supplement`}>
+                      <select
+                        id={`${row.key}-supplement`}
+                        className={cn(controlClass)}
+                        aria-label={`Supplement ${rowIndex + 1}`}
+                        value={row.supplementId}
+                        onChange={(event) => {
+                          const item = supplements.find((entry) => entry.id === event.target.value);
+                          updateSupplement(row.key, (current) => ({
+                            ...createSupplement(item),
+                            key: current.key,
+                          }));
+                        }}
+                      >
+                        <option value="">Choose a supplement</option>
+                        {supplements.map((item) => (
+                          <option key={item.id} value={item.id}>
+                            {item.name}
+                            {item.form ? ` — ${item.form}` : ''}
+                          </option>
+                        ))}
+                      </select>
+                    </Field>
+                    <Field
+                      label={chosen ? `Dose (${chosen.unitType})` : 'Dose'}
+                      name={`${row.key}-quantity`}
+                    >
+                      <Input
+                        id={`${row.key}-quantity`}
+                        aria-label={`Supplement ${rowIndex + 1} dose`}
+                        type="number"
+                        min="0.25"
+                        max="20"
+                        step="0.25"
+                        value={row.quantity}
+                        onChange={(event) =>
+                          updateSupplement(row.key, (current) => ({
+                            ...current,
+                            quantity: event.target.value,
+                          }))
+                        }
+                      />
+                    </Field>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() =>
+                        setSupplementRows((current) =>
+                          current.length === 1
+                            ? [createSupplement()]
+                            : current.filter((item) => item.key !== row.key),
+                        )
+                      }
+                    >
+                      Remove
+                    </Button>
+                  </div>
+                  {chosen ? (
+                    <p className="text-xs text-muted">
+                      {[chosen.strength, chosen.strengthUnit].filter(Boolean).join(' ')}
+                      {chosen.ingredient ? ` · ${chosen.ingredient}` : ''}
+                    </p>
+                  ) : null}
+                  <div className="grid gap-3 md:grid-cols-2">
+                    <Field label="When to take" name={`${row.key}-timing`}>
+                      <Input
+                        id={`${row.key}-timing`}
+                        aria-label={`Supplement ${rowIndex + 1} when to take`}
+                        value={row.timing}
+                        onChange={(event) =>
+                          updateSupplement(row.key, (current) => ({
+                            ...current,
+                            timing: event.target.value,
+                          }))
+                        }
+                        placeholder="e.g. With breakfast"
+                      />
+                    </Field>
+                    <Field
+                      label="How to take"
+                      name={`${row.key}-instructions`}
+                      className="md:col-span-2"
+                    >
+                      <Textarea
+                        id={`${row.key}-instructions`}
+                        aria-label={`Supplement ${rowIndex + 1} how to take`}
+                        value={row.instructions}
+                        onChange={(event) =>
+                          updateSupplement(row.key, (current) => ({
+                            ...current,
+                            instructions: event.target.value,
+                          }))
+                        }
+                        placeholder="Dose and instructions"
+                      />
+                    </Field>
+                  </div>
+                </div>
+              );
+            })
+          : null}
+        {supplementsOpen ? (
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setSupplementRows((current) => [...current, createSupplement()])}
+          >
+            Add supplement
+          </Button>
+        ) : null}
+      </section>
       <div className="flex flex-wrap items-center gap-3">
         <Button type="submit" disabled={pending}>
           {pending ? <Spinner /> : null}

@@ -6,8 +6,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 import { GET as googleCallback } from '../app/api/google/callback/route.js';
 import { GET as googleStart } from '../app/api/google/start/route.js';
-import { foodsFromCsv, mealTotals, scaleFood } from '../lib/food-math.js';
+import { foodsFromCsv, mealTotals, scaleFood, supplementsFromCsv } from '../lib/food-math.js';
 import { getFood, loadFoods } from '../lib/foods.js';
+import { getSupplement, loadSupplements } from '../lib/supplements.js';
 import {
   accessToken,
   clientsFromRows,
@@ -57,6 +58,19 @@ describe('food list and google storage', () => {
     ).toBe(2);
     expect(loadFoods().find((food) => food.id === 'IN001')?.name).toBe('Besan (chickpea flour)');
     expect(getFood('missing')).toBeNull();
+    const catalog = supplementsFromCsv(
+      'Supplement ID,Supplement Name,Generic / Active Ingredient,Category,Subcategory,Form,Unit Type,Strength per Unit,Strength Unit,Composition per Unit (label),Serving Size (units),Serving Weight/Volume,Serving W/V Unit,Typical Adult Dose,Typical Units per Dose (min),Typical Units per Dose (max),Dose Frequency,Doses per Week,Timing,Typical Duration,Typical Max Daily Amount,RDA/AI Adult Male,RDA/AI Adult Female,RDA/AI Pregnancy,RDA/AI Lactation,Tolerable Upper Limit (adult/day),RDA/UL Unit,RDA/UL Source,Dose vs UL,Target Use / Common Indication,Who Commonly Uses,Diet Suitability,Rx or OTC (India),Regulatory Category,Key Interactions,Contraindications / Cautions,Common Side Effects,Example Brands Sold in India,Common Pack Sizes,Calories per Serving (kcal),Protein per Serving (g),Dose Source / Reference,Confidence,Notes\nSU9,Test omega,EPA/DHA,Fats,Omega,Softgel,softgel,500,mg,,1,,,1 softgel daily,1,2,Once daily,7,With food,Ongoing,2,,,,,,,,,,,,,,,,,,,,,,,,"",Medium,""\n',
+    );
+    expect(catalog[0]).toMatchObject({
+      id: 'SU9',
+      name: 'Test omega',
+      unitType: 'softgel',
+      doseMin: 1,
+      doseMax: 2,
+      timing: 'With food',
+    });
+    expect(loadSupplements().find((item) => item.id === 'SU001')?.form).toBe('Sachet (granules)');
+    expect(getSupplement('missing')).toBeNull();
   });
 
   it('keeps the refresh token out of the sheet path used by tests', () => {

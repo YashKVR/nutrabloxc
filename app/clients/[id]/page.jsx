@@ -17,6 +17,7 @@ import { displayHeight, displayText, formatDate, formatWhen } from '@/lib/format
 import { googleConnected, usesGoogle } from '@/lib/google-config';
 import { getClient } from '@/lib/repository';
 import { StorageError } from '@/lib/storage-error';
+import { loadSupplements } from '@/lib/supplements';
 
 export const dynamic = 'force-dynamic';
 
@@ -51,6 +52,15 @@ export default async function ClientPage({ params }) {
     foods = loadFoods();
   } catch (error) {
     foodError = error instanceof StorageError ? error.message : 'The food list could not be read.';
+  }
+  /** @type {import('@/lib/food-math').Supplement[]} */
+  let supplements = [];
+  let supplementError = '';
+  try {
+    supplements = loadSupplements();
+  } catch (error) {
+    supplementError =
+      error instanceof StorageError ? error.message : 'The supplement list could not be read.';
   }
 
   const latest = latestWeight(client);
@@ -240,12 +250,19 @@ export default async function ClientPage({ params }) {
           ) : (
             <ul className="grid gap-4">
               {client.mealPlans.map((plan) => (
-                <SavedMealPlan key={plan.id} clientId={client.id} plan={plan} foods={foods} />
+                <SavedMealPlan
+                  key={plan.id}
+                  clientId={client.id}
+                  plan={plan}
+                  foods={foods}
+                  supplements={supplements}
+                />
               ))}
             </ul>
           )}
           {foodError ? <Notice title="Food list" message={foodError} /> : null}
-          <MealPlanForm clientId={client.id} foods={foods} />
+          {supplementError ? <Notice title="Supplement list" message={supplementError} /> : null}
+          <MealPlanForm clientId={client.id} foods={foods} supplements={supplements} />
         </CardContent>
       </Card>
 

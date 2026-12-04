@@ -292,9 +292,26 @@ describe('interface', () => {
         fibre: 2.5,
       },
     ];
-    render(<MealPlanForm clientId="client-1" foods={foods} />);
+    const supplements = [
+      {
+        id: 'SU003',
+        name: 'Vitamin D3 400 IU tablet / capsule (daily)',
+        ingredient: 'Cholecalciferol (vitamin D3)',
+        category: 'Vitamins',
+        form: 'Tablet',
+        unitType: 'tablet',
+        strength: '400',
+        strengthUnit: 'IU',
+        doseMin: 1,
+        doseMax: 1,
+        timing: 'With a fat-containing meal',
+        typicalDose: '1 unit (400 IU) once daily',
+      },
+    ];
+    render(<MealPlanForm clientId="client-1" foods={foods} supplements={supplements} />);
     expect(screen.queryByLabelText('Breakfast food 1')).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Find a food')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Supplement 1')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Show option 1 meal 1' }));
     expect(screen.getByLabelText('Breakfast food 1')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Hide option 1 meal 1' }));
@@ -316,6 +333,10 @@ describe('interface', () => {
     expect(
       screen.getByText(/Besan \(chickpea flour\) · 2 × 0.25 cup · 178 kcal/),
     ).toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText('Supplement 1'), 'SU003');
+    expect(screen.getByLabelText('Supplement 1 when to take')).toHaveValue(
+      'With a fat-containing meal',
+    );
     await user.click(screen.getByRole('button', { name: 'Add option' }));
     expect(screen.getByLabelText('Option 2 name')).toHaveValue('Option 2');
     await user.click(screen.getAllByRole('button', { name: 'Add meal' })[0]);
@@ -334,6 +355,13 @@ describe('interface', () => {
     await user.type(screen.getByLabelText('Meal plan title'), 'March plan');
     await user.click(screen.getByRole('button', { name: 'Save diet' }));
     expect(await screen.findByText('Meal plan saved.')).toBeInTheDocument();
+    expect(global.fetch).toHaveBeenCalledWith(
+      '/api/clients/client-1/meal-plans',
+      expect.objectContaining({
+        method: 'POST',
+        body: expect.stringContaining('"supplementId":"SU003"'),
+      }),
+    );
   });
 
   it('unlocks with the right password and shows a wrong one', async () => {
